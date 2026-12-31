@@ -47,14 +47,14 @@ class _FilmDetailsScreenState extends State<FilmDetailsScreen> {
     final film = widget.film;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Colors.transparent,
       body: CustomScrollView(
         slivers: [
           // Glass Sliver AppBar with Hero Image
           SliverAppBar(
             expandedHeight: 340,
             pinned: true,
-            backgroundColor: AppTheme.background,
+            backgroundColor: Colors.transparent,
             leading: Padding(
               padding: const EdgeInsets.all(8.0),
               child: GlassCard(

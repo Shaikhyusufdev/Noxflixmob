@@ -88,13 +88,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final banner = s.bannerUrl.isNotEmpty ? s.bannerUrl : s.thumbnailUrl;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Colors.transparent,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
             expandedHeight: 340,
             pinned: true,
-            backgroundColor: AppTheme.background,
+            backgroundColor: Colors.transparent,
             leading: Padding(
               padding: const EdgeInsets.all(8.0),
               child: GlassCard(

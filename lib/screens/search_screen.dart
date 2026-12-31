@@ -371,10 +371,10 @@ class _SearchScreenState extends State<SearchScreen> {
           Expanded(
             child: GlassCard(
               blur: 15,
-              opacity: 0.2,
-              borderRadius: BorderRadius.circular(16),
-              borderColor: AppTheme.primaryNeon.withValues(alpha: 0.4),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              opacity: 0.14,
+              borderRadius: BorderRadius.circular(30),
+              borderColor: Colors.white.withValues(alpha: 0.24),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
               child: Row(
                 children: [
                   const Icon(Icons.search_rounded,
@@ -392,6 +392,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         hintStyle:
                         TextStyle(color: AppTheme.textMuted, fontSize: 14),
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
                       ),
                     ),
                   ),
@@ -532,8 +535,15 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _discoveryView() {
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 110),
       children: [
+        if (_recent.isEmpty && _genres.isEmpty)
+          Container(
+            margin: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
+            decoration: AppTheme.liquid(),
+            child: const Text('Nothing to show yet. Type a title to search.'),
+          ),
         if (_recent.isNotEmpty) ...[
           _title(
             'Recent Searches',
@@ -705,7 +715,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [

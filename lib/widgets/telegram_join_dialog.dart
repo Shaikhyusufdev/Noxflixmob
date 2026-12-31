@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -43,10 +44,15 @@ class TelegramJoinDialog extends StatelessWidget {
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: Container(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: SingleChildScrollView(
+            child: Container(
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: const Color(0xFF131924),
+          color: const Color(0x99101218),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: const Color(0xFF00E5FF).withValues(alpha: 0.3),
@@ -172,6 +178,9 @@ class TelegramJoinDialog extends StatelessWidget {
 
             const SizedBox(height: 10),
 
+            const _Terms(),
+            const SizedBox(height: 10),
+
             // Button 2: I'm already a member
             SizedBox(
               width: double.infinity,
@@ -188,7 +197,7 @@ class TelegramJoinDialog extends StatelessWidget {
                   ),
                 ),
                 child: const Text(
-                  "I'm already a member",
+                  "I'm already a member & agree",
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 14,
@@ -213,6 +222,9 @@ class TelegramJoinDialog extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+          ),
         ),
       ),
     );
@@ -240,6 +252,48 @@ class _FeatureRow extends StatelessWidget {
               fontWeight: FontWeight.w500,
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Terms extends StatefulWidget {
+  const _Terms();
+
+  @override
+  State<_Terms> createState() => _TermsState();
+}
+
+class _TermsState extends State<_Terms> {
+  bool _open = false;
+
+  // Placeholder: baad me asli terms yahan
+  static const _text =
+      'Terms of Use: NoxFlix provides short films and series for personal, '
+      'non-commercial viewing. You agree not to copy, record, re-upload or '
+      'sell any content without written permission from its creator. The app '
+      'may show ads and collect basic usage data to improve the service. '
+      'Content can be added, changed or removed at any time. We are not '
+      'responsible for interruptions caused by your network or by third-party '
+      'services. Misuse of the app may result in blocked access. These terms '
+      'may be updated, and continuing to use NoxFlix means you accept the '
+      'latest version.';
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          _text,
+          maxLines: _open ? null : 2,
+          overflow: _open ? TextOverflow.visible : TextOverflow.ellipsis,
+          style: const TextStyle(
+              color: AppTheme.textSecondary, fontSize: 11.5, height: 1.4),
+        ),
+        TextButton(
+          onPressed: () => setState(() => _open = !_open),
+          child: Text(_open ? 'Read less' : 'Read more'),
         ),
       ],
     );

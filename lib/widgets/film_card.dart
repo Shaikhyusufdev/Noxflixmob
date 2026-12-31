@@ -35,6 +35,12 @@ class FilmCard extends StatelessWidget {
   static double rowHeight(BuildContext context) =>
       heightFor(widthFor(context));
 
+  static final BoxDecoration _pill = BoxDecoration(
+    color: const Color(0x99000000),
+    borderRadius: BorderRadius.circular(20),
+    border: Border.all(color: AppTheme.glassEdge),
+  );
+
   @override
   Widget build(BuildContext context) {
     final w = width ?? widthFor(context);
@@ -48,11 +54,17 @@ class FilmCard extends StatelessWidget {
           children: [
             Expanded(
               child: Container(
+                padding: const EdgeInsets.all(1.3), // neon gradient border
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: Colors.white.withOpacity(0.12),
-                    width: 1,
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppTheme.primaryNeon.withValues(alpha: 0.8),
+                      Colors.white.withValues(alpha: 0.08),
+                      AppTheme.secondaryNeon.withValues(alpha: 0.7),
+                    ],
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -63,7 +75,7 @@ class FilmCard extends StatelessWidget {
                   ],
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(17),
                   child: Stack(
                     children: [
                       Positioned.fill(
@@ -118,16 +130,29 @@ class FilmCard extends StatelessWidget {
                           ),
                         ),
                       Positioned(
+                        top: 7,
+                        right: 7,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: _pill,
+                          child: Row(children: [
+                            const Icon(Icons.star_rounded,
+                                color: AppTheme.accentGold, size: 11),
+                            const SizedBox(width: 2),
+                            Text(film.rating.toString(),
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 10)),
+                          ]),
+                        ),
+                      ),
+                      Positioned(
                         bottom: 8,
                         right: 8,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.75),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: Colors.white12),
-                          ),
+                          decoration: _pill,
                           child: Text(
                             film.duration,
                             style: const TextStyle(
@@ -167,17 +192,6 @@ class FilmCard extends StatelessWidget {
                       color: AppTheme.textMuted,
                       fontSize: 11,
                     ),
-                  ),
-                ),
-                const Icon(Icons.star_rounded,
-                    color: AppTheme.accentGold, size: 12),
-                const SizedBox(width: 2),
-                Text(
-                  film.rating.toString(),
-                  style: const TextStyle(
-                    color: AppTheme.textSecondary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ],

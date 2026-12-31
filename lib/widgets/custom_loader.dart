@@ -1,19 +1,19 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
-/// Drifting car loader: blue bg par car gol ghoomti hai, side se slide karti hai
-/// aur peeche smoke chhodti hai.
+/// Neon ring loader: ghoomta hua gradient arc aur beech me glass dot.
 class CustomLoader extends StatefulWidget {
   final String? message;
-  final Color color; // car ka body color
-  final Color accent; // car ki windshield ka color
+  final Color color; // arc ka pehla color
+  final Color accent; // arc ka doosra color
   final Color bg; // poori screen ka background
 
   const CustomLoader({
     super.key,
     this.message,
-    this.color = const Color(0xFFFFC107),
-    this.accent = const Color(0xFF1A237E),
+    this.color = AppTheme.primaryNeon,
+    this.accent = AppTheme.secondaryNeon,
     this.bg = Colors.transparent,
   });
 
@@ -25,7 +25,7 @@ class _CustomLoaderState extends State<CustomLoader>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2200),
+    duration: const Duration(milliseconds: 1300),
   )..repeat();
 
   @override
@@ -43,12 +43,12 @@ class _CustomLoaderState extends State<CustomLoader>
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              width: 200,
-              height: 150,
+              width: 72,
+              height: 72,
               child: AnimatedBuilder(
                 animation: _c,
                 builder: (context, child) => CustomPaint(
-                  painter: _CarPainter(_c.value, widget.color, widget.accent),
+                  painter: _RingPainter(_c.value, widget.color, widget.accent),
                 ),
               ),
             ),
@@ -75,108 +75,72 @@ class _CustomLoaderState extends State<CustomLoader>
   }
 }
 
-class _CarPainter extends CustomPainter {
+class _RingPainter extends CustomPainter {
   final double t; // 0..1 = ek poora chakkar
-  final Color body;
-  final Color glass;
+  final Color a;
+  final Color b;
 
-  _CarPainter(this.t, this.body, this.glass);
-
-  static const double _r = 48; // track ka radius
+  _RingPainter(this.t, this.a, this.b);
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final a = t * math.pi * 2;
+    final r = size.shortestSide / 2 - 6;
+    final rect = Rect.fromCircle(center: c, radius: r);
 
-    // Halka track ring
+    // Halka track
     canvas.drawCircle(
       c,
-      _r,
+      r,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 16
+        ..strokeWidth = 4
         ..color = Colors.white.withValues(alpha: 0.08),
     );
 
-    // Smoke: car ke peeche purani positions par gol puff, bade hote aur fade hote hue
-    for (var k = 12; k >= 1; k--) {
-      final ang = a - k * 0.11;
-      final rr = _r + k * 0.9;
-      final p = c + Offset(math.cos(ang), math.sin(ang)) * rr;
-      canvas.drawCircle(
-        p,
-        3 + k * 0.9,
-        Paint()..color = Colors.white.withValues(alpha: (1 - k / 13) * 0.45),
-      );
-    }
-
-    // Car: tangent par chalti hai, par nose bahar ki taraf (drift)
-    final pos = c + Offset(math.cos(a), math.sin(a)) * _r;
-    final slip = 0.65 + math.sin(t * math.pi * 2 * 3) * 0.06;
-    final heading = a + math.pi / 2 - slip;
-
+    // Ghoomta arc: pehle glow, phir tez line
     canvas.save();
-    canvas.translate(pos.dx, pos.dy);
-    canvas.rotate(heading);
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(t * math.pi * 2);
+    canvas.translate(-c.dx, -c.dy);
 
-    // Shadow
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-15, -6, 34, 18),
-        const Radius.circular(6),
-      ),
-      Paint()..color = Colors.black.withValues(alpha: 0.18),
+    const sweep = math.pi * 1.5;
+    final shader = SweepGradient(
+      endAngle: sweep,
+      colors: [a.withValues(alpha: 0), a, b],
+    ).createShader(rect);
+
+    Paint arc(double w) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..shader = shader;
+
+    canvas.drawArc(rect, 0, sweep, false,
+        arc(9)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
+    canvas.drawArc(rect, 0, sweep, false, arc(4));
+    canvas.drawCircle(
+      c + Offset(math.cos(sweep), math.sin(sweep)) * r,
+      3,
+      Paint()..color = Colors.white,
     );
-
-    // Wheels
-    final wheel = Paint()..color = const Color(0xFF111111);
-    for (final wx in const [-10.0, 10.0]) {
-      for (final wy in const [-10.0, 10.0]) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(wx, wy), width: 8, height: 4),
-            const Radius.circular(1.5),
-          ),
-          wheel,
-        );
-      }
-    }
-
-    // Body
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-17, -8, 34, 16),
-        const Radius.circular(6),
-      ),
-      Paint()..color = body,
-    );
-
-    // Windshield + roof
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(2, -6, 7, 12),
-        const Radius.circular(2),
-      ),
-      Paint()..color = glass,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-9, -6, 11, 12),
-        const Radius.circular(3),
-      ),
-      Paint()..color = Colors.black.withValues(alpha: 0.22),
-    );
-
-    // Headlights
-    final lamp = Paint()..color = const Color(0xFFFFF59D);
-    canvas.drawCircle(const Offset(16, -4.5), 1.8, lamp);
-    canvas.drawCircle(const Offset(16, 4.5), 1.8, lamp);
-
     canvas.restore();
+
+    // Beech ka glass dot (halka pulse)
+    final dot = 10 + math.sin(t * math.pi * 2) * 2;
+    canvas.drawCircle(
+        c, dot, Paint()..color = Colors.white.withValues(alpha: 0.14));
+    canvas.drawCircle(
+      c,
+      dot,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = Colors.white.withValues(alpha: 0.3),
+    );
+    canvas.drawCircle(c + const Offset(-3, -3), 2.5,
+        Paint()..color = Colors.white.withValues(alpha: 0.7));
   }
 
   @override
-  bool shouldRepaint(covariant _CarPainter old) =>
-      old.t != t || old.body != body || old.glass != glass;
+  bool shouldRepaint(covariant _RingPainter old) =>
+      old.t != t || old.a != a || old.b != b;
 }

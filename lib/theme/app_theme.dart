@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/glass_background.dart';
 
 class AppTheme {
   // Deep OTT Black Theme
-  static const Color background = Color(0xFF090C10);
-  static const Color surfaceDark = Color(0xFF121824);
-  static const Color surfaceCard = Color(0xFF1A2232);
+  static const Color background = Color(0xFF000000);
+  static const Color surfaceDark = Color(0xD91C1C1E);
+  static const Color surfaceCard = Color(0xD9262629);
   
   // Neon Accents
   static const Color primaryNeon = Color(0xFF00E5FF); // Vibrant Cyan
@@ -38,12 +39,76 @@ class AppTheme {
     end: Alignment.bottomRight,
   );
 
+  // Liquid glass tokens
+  static const Color glassHighlight = Color(0x59FFFFFF); // upar ki chamak
+  static const Color glassEdge = Color(0x26FFFFFF); // patli border
+  static const double glassBlur = 18;
+
+  static const LinearGradient neonGradient = LinearGradient(
+    colors: [primaryNeon, accentPurple, secondaryNeon],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static List<BoxShadow> neonGlow([Color color = primaryNeon]) => [
+        BoxShadow(
+          color: color.withValues(alpha: 0.28),
+          blurRadius: 18,
+          spreadRadius: -4,
+        ),
+      ];
+
+  static RoundedRectangleBorder _glassShape(double r) =>
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(r),
+        side: const BorderSide(color: glassEdge),
+      );
+
+  static OutlineInputBorder _glassInput(Color c) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: BorderSide(color: c),
+      );
+
+  /// Neutral frosted glass card
+  static BoxDecoration liquid([double r = 24]) => BoxDecoration(
+        borderRadius: BorderRadius.circular(r),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: 0.18),
+            Colors.white.withValues(alpha: 0.07),
+            Colors.white.withValues(alpha: 0.11),
+          ],
+        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+      );
+
   static ThemeData get darkTheme {
     return ThemeData(
 
       fontFamily: 'Grenze',
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: background,
+      scaffoldBackgroundColor: Colors.transparent,
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: GlassPageTransitions(),
+      }),
+      dialogTheme: DialogThemeData(
+        backgroundColor: const Color(0xE61A2436),
+        shape: _glassShape(24),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: const Color(0xE61A2436),
+        shape: _glassShape(28),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.08),
+        hintStyle: const TextStyle(color: textSecondary),
+        border: _glassInput(glassEdge),
+        enabledBorder: _glassInput(glassEdge),
+        focusedBorder: _glassInput(primaryNeon),
+      ),
       primaryColor: primaryNeon,
       colorScheme: const ColorScheme.dark(
         primary: primaryNeon,
@@ -60,6 +125,7 @@ class AppTheme {
       ),
       iconTheme: const IconThemeData(color: textPrimary),
       appBarTheme: const AppBarTheme(
+        scrolledUnderElevation: 0,
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,

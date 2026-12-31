@@ -36,9 +36,9 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppTheme.background,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         title: const Text(
           'Settings',
@@ -71,10 +71,7 @@ class SettingsScreen extends StatelessWidget {
 
               return Container(
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceDark,
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                decoration: AppTheme.liquid(),
                 child: Row(
                   children: [
                     Container(
@@ -213,8 +210,8 @@ class _SettingsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppTheme.surfaceDark,
-      borderRadius: BorderRadius.circular(16),
+      color: Colors.white.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(24),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,

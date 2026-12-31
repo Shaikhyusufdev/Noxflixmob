@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/short_film.dart';
@@ -12,7 +13,7 @@ import '../widgets/film_card.dart';
 import '../widgets/film_row.dart';
 import '../widgets/no_internet_view.dart';
 import '../widgets/top_ten_row.dart';
-import '../widgets/custom_loader.dart';
+import '../widgets/home_skeleton.dart';
 import '../widgets/telegram_join_dialog.dart';
 import '../widgets/ad_interstitial.dart';
 import '../widgets/update_dialog.dart';
@@ -549,7 +550,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final showAll = _selectedCategory == 'All';
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         top: false,
         child: RefreshIndicator(
@@ -564,7 +565,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 floating: true,
                 pinned: true,
                 elevation: 0,
-                backgroundColor: AppTheme.background.withValues(alpha: 0.9),
+                backgroundColor: Colors.transparent,
+                flexibleSpace: ClipRect(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: const ColoredBox(color: Color(0x73000000)),
+                  ),
+                ),
                 title: Row(
                   children: [
                     Container(
@@ -640,9 +647,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
 
               if (_isLoading)
-                const SliverFillRemaining(
-                  child: CustomLoader(message: 'LOADING NOXFLIX DATA...'),
-                )
+                const SliverToBoxAdapter(child: HomeSkeleton())
               else if (_offline)
                 SliverFillRemaining(
                   hasScrollBody: false,

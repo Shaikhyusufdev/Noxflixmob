@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../services/cato_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/custom_loader.dart';
+import '../widgets/glass_card.dart';
 import '../widgets/no_internet_view.dart';
 import 'cato_films_screen.dart';
 
@@ -157,80 +158,79 @@ class _CatoScreenState extends State<CatoScreen> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _open(it),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Naam wala box
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white24),
-              ),
-              child: Row(
+        child: Container(
+          padding: const EdgeInsets.all(1.5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: AppTheme.neonGradient,
+            boxShadow: AppTheme.neonGlow(),
+          ),
+          child: AspectRatio(
+            aspectRatio: 1.45,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22.5),
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Expanded(
-                    child: Text(
-                      it.cato.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
+                  if (poster == null)
+                    _placeholder()
+                  else
+                    CachedNetworkImage(
+                      imageUrl: poster,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) =>
+                          Container(color: AppTheme.surfaceDark),
+                      errorWidget: (context, url, error) => _placeholder(),
+                    ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.center,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.7),
+                        ],
                       ),
                     ),
                   ),
-                  Text(
-                    '${it.films.length}',
-                    style: const TextStyle(
-                        color: AppTheme.textMuted, fontSize: 12),
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    bottom: 10,
+                    child: GlassCard(
+                      useBlur: false, // list me blur nahi, scroll smooth
+                      borderRadius: BorderRadius.circular(16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              it.cato.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${it.films.length} titles',
+                            style: const TextStyle(
+                                color: Colors.white70, fontSize: 12),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.arrow_forward_ios_rounded,
+                              color: AppTheme.primaryNeon, size: 13),
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.arrow_forward_ios_rounded,
-                      color: AppTheme.primaryNeon, size: 12),
                 ],
               ),
             ),
-            const SizedBox(height: 10),
-            // Bada poster
-            AspectRatio(
-              aspectRatio: 1.45,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (poster == null)
-                      _placeholder()
-                    else
-                      CachedNetworkImage(
-                        imageUrl: poster,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) =>
-                            Container(color: AppTheme.surfaceDark),
-                        errorWidget: (context, url, error) => _placeholder(),
-                      ),
-                    Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.45),
-                          ],
-                          begin: Alignment.center,
-                          end: Alignment.bottomCenter,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -264,7 +264,8 @@ class _CatoScreenState extends State<CatoScreen> {
         )
             : ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: EdgeInsets.fromLTRB(
+              16, 8, 16, 32 + MediaQuery.paddingOf(context).bottom),
           itemCount: _items.length,
           itemBuilder: (context, i) => _card(_items[i]),
         ),
@@ -272,9 +273,9 @@ class _CatoScreenState extends State<CatoScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppTheme.background,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         title: const Text(
           'Cato',

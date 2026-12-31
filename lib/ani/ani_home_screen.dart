@@ -184,7 +184,7 @@ class _AniHomeScreenState extends State<AniHomeScreen> {
     final showAll = _cat == 'All';
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         top: false,
         child: RefreshIndicator(
