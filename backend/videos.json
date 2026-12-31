@@ -1,0 +1,47 @@
+[
+  {
+    "id": "1",
+    "title": "The Silent Canvas",
+    "description": "An emotional short story about a deaf painter in Mumbai who discovers a secret message hidden within an old cityscape canvas.",
+    "okRuVideoId": "16339725847243",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?w=800&auto=format&fit=crop",
+    "bannerUrl": "https://images.unsplash.com/photo-1579783902614-a3fb3927b675?w=1200&auto=format&fit=crop",
+    "creator": "Shadow Studio Films",
+    "duration": "14 min",
+    "category": "Drama",
+    "rating": 4.8,
+    "year": "2026",
+    "isTrending": true,
+    "isFeatured": true
+  },
+  {
+    "id": "2",
+    "title": "Midnight Echoes",
+    "description": "A suspenseful thriller following a late-night radio jockey who receives calls predicting real-time crimes before they happen.",
+    "okRuVideoId": "16339725847243",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800&auto=format&fit=crop",
+    "bannerUrl": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1200&auto=format&fit=crop",
+    "creator": "Neon Spark Creators",
+    "duration": "18 min",
+    "category": "Thriller",
+    "rating": 4.9,
+    "year": "2026",
+    "isTrending": true,
+    "isFeatured": false
+  },
+  {
+    "id": "3",
+    "title": "Chai & Dreams",
+    "description": "A heartwarming story of two street musicians in Delhi who team up to create a song that goes viral overnight.",
+    "okRuVideoId": "16339725847243",
+    "thumbnailUrl": "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=800&auto=format&fit=crop",
+    "bannerUrl": "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=1200&auto=format&fit=crop",
+    "creator": "Desi Shorts Team",
+    "duration": "11 min",
+    "category": "Comedy",
+    "rating": 4.6,
+    "year": "2025",
+    "isTrending": true,
+    "isFeatured": false
+  }
+]

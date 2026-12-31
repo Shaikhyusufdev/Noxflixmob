@@ -1,0 +1,214 @@
+================================================================================
+                        NOXFLIX MOBILE - PROJECT STRUCTURE
+================================================================================
+Project Name : noxflix (NoxFlix Short Films OTT App)
+Tech Stack   : Flutter (Dart SDK ^3.13.2) + PHP/Node.js Backend
+Version      : 1.0.7+8
+Root Path    : d:\NOXFILXMOBLIE
+Total Dart   : 52 files inside lib/
+================================================================================
+
+1. APP KA SHORT OVERVIEW
+--------------------------------------------------------------------------------
+NoxFlix ek Flutter OTT / Short Films streaming app hai.
+Isme main features hain:
+- Dark Glass + Neon Cyan/Pink theme (AppTheme)
+- Short Films & Series streaming (ok.ru video resolver + media_kit / video_player)
+- ANI section (alag API, home screen, player, aur watch progress)
+- Offline video downloads (background_downloader)
+- Cato (custom categories) support
+- Search, Categories, Watch History & Continue Watching
+- Deep links (noxflix://video/<id>) aur Share bar
+- TV Companion Pairing (QR scan + TV remote control)
+- Firebase Push Notifications (topic: "all") & Firebase Auth dependency
+- App update checker, interstitial ads, Telegram join dialog, aur no-internet view
+- Local/shared-hosting backend (PHP API + optional Node.js Express admin server)
+
+App Flow (Startup):
+  main.dart -> SplashScreen -> DeepLinkGate -> MainShell
+  MainShell ke 5 bottom tabs hain:
+    0. Home      -> HomeScreen
+    1. Search    -> SearchScreen
+    2. Downloads -> DownloadsScreen
+    3. ANI       -> AniHomeScreen
+    4. Settings  -> SettingsScreen
+
+
+2. COMPLETE FOLDER TREE
+--------------------------------------------------------------------------------
+NOXFILXMOBLIE/
+|
+|-- lib/                                # Main Flutter app source code (52 .dart files)
+|   |-- main.dart                       # App entry point (56 lines)
+|   |
+|   |-- ani/                            # ANI section (alag anime/media module)
+|   |   |-- ani_api.dart                # ANI website API models & calls (212 lines)
+|   |   |-- ani_home_screen.dart        # ANI tab ki home screen (268 lines)
+|   |   |-- ani_player_screen.dart      # ANI episodes video player screen (754 lines)
+|   |   |-- ani_progress.dart           # ANI continue watching progress storage (52 lines)
+|   |   `-- ani_widgets.dart            # ANI media ko ShortFilm me convert karne ke helpers (103 lines)
+|   |
+|   |-- logo/                           # App ke andar use hone wale logo assets
+|   |   |-- ANIMATION.svg               # Animated/vector logo file
+|   |   `-- logonox.png                 # NoxFlix PNG logo
+|   |
+|   |-- models/                         # Data models
+|   |   |-- series_model.dart           # SeriesModel (id, name, category, images, rating, etc.) (53 lines)
+|   |   `-- short_film.dart             # ShortFilm model + ok.ru ID extractor & embedUrl (119 lines)
+|   |
+|   |-- screens/                        # App ki saari screens/pages (17 files)
+|   |   |-- categories_screen.dart      # Categories grid/poster list; select karke Home filter (185 lines)
+|   |   |-- cato_films_screen.dart      # Selected Cato category ki films/series list (100 lines)
+|   |   |-- cato_screen.dart            # Cato categories list screen (291 lines)
+|   |   |-- downloads_screen.dart       # Offline downloaded videos list & controls (290 lines)
+|   |   |-- film_details_screen.dart    # Film ki detail page (poster, info, play, share, download) (360 lines)
+|   |   |-- home_screen.dart            # Main Home screen (banners, rows, top 10, filters) (796 lines)
+|   |   |-- login_screen.dart           # User login UI/flow (251 lines)
+|   |   |-- main_shell.dart             # Bottom NavigationBar container (5 tabs) (112 lines)
+|   |   |-- player_screen.dart          # Main video player screen (full controls) (1311 lines)
+|   |   |-- profile_screen.dart         # User profile screen (72 lines)
+|   |   |-- promo_player_screen.dart    # Website/promo link ko player ki tarah kholti hai (109 lines)
+|   |   |-- search_screen.dart          # Films/series search screen (723 lines)
+|   |   |-- series_screen.dart          # Series detail screen (seasons/episodes list) (409 lines)
+|   |   |-- settings_screen.dart        # App settings screen (262 lines)
+|   |   |-- splash_screen.dart          # Startup splash (~1.8s logo + NOXFLIX fade) (69 lines)
+|   |   |-- tv_remote_screen.dart       # Paired TV ke liye remote control screen (378 lines)
+|   |   `-- tv_scan_screen.dart         # TV QR code scanner (noxtv:<id> / noxflix://pair) (343 lines)
+|   |
+|   |-- services/                       # API, caching, player resolver & background services (9 files)
+|   |   |-- api_service.dart            # Main backend API (films, update check, tracking, decrypt) (543 lines)
+|   |   |-- app_cache.dart              # ResolveCache (RAM + disk) & JsonCache (152 lines)
+|   |   |-- cato_service.dart           # Cato categories & series episode mapping (143 lines)
+|   |   |-- download_service.dart       # Offline download manager & item state (421 lines)
+|   |   |-- net_service.dart            # Real internet check (connectivity_plus + DNS lookup) (34 lines)
+|   |   |-- ok_resolver.dart            # ok.ru direct MP4 / HLS quality & subtitle resolver (492 lines)
+|   |   |-- push_service.dart           # Firebase Messaging push notifications ("all" topic) (20 lines)
+|   |   |-- tv_link_service.dart        # TV pairing & remote command service (207 lines)
+|   |   `-- watch_history.dart          # Device local watch history storage (44 lines)
+|   |
+|   |-- theme/                          # App styling
+|   |   `-- app_theme.dart              # Dark OTT colors, neon accents, glass gradients, theme (69 lines)
+|   |
+|   `-- widgets/                        # Reusable UI components & overlays (17 files)
+|       |-- ad_interstitial.dart        # Full-screen interstitial ad widget (244 lines)
+|       |-- category_tabs.dart          # Horizontal category tabs bar (72 lines)
+|       |-- custom_loader.dart          # Animated drifting car custom loading widget (182 lines)
+|       |-- deep_link_gate.dart         # Deep link listener (noxflix://video/<id>) (88 lines)
+|       |-- download_sheet.dart         # DownloadButton & quality picker bottom sheet (193 lines)
+|       |-- film_card.dart              # Single film/series poster card (190 lines)
+|       |-- film_row.dart               # Horizontal scrollable row of FilmCards (112 lines)
+|       |-- glass_card.dart             # Reusable glassmorphic card container (74 lines)
+|       |-- hero_banner.dart            # Single featured hero banner widget (222 lines)
+|       |-- hero_banner_slider.dart     # Auto/swipeable hero banner slider (318 lines)
+|       |-- no_internet_view.dart       # Offline/No internet state UI (compact & full) (105 lines)
+|       |-- nox_player_view.dart        # Reusable embedded video player view (1080 lines)
+|       |-- platform_circles.dart       # Circular platform/category shortcuts row (90 lines)
+|       |-- share_bar.dart              # Film/episode share button bar (228 lines)
+|       |-- telegram_join_dialog.dart   # Telegram channel join popup dialog (247 lines)
+|       |-- top_ten_row.dart            # Top 10 ranked horizontal row (95 lines)
+|       `-- update_dialog.dart          # App update popup + isNewerVersion() helper (75 lines)
+|
+|-- assets/                             # Static media & font assets
+|   |-- fonts/
+|   |   `-- Grenze-ExtraBold.ttf        # Custom display font (Grenze, weight 800)
+|   |-- logo/
+|   |   `-- logonox.png                 # Logo image
+|   `-- splash/
+|       `-- intro.mp4                   # Splash intro video
+|
+|-- backend/                            # Backend API & Web Admin Panel
+|   |-- api.php                         # PHP REST endpoint (InfinityFree hosting, GET/POST) (132 lines)
+|   |-- videos.json                     # Local JSON video database (47 lines)
+|   `-- admin/
+|       |-- index.html                  # Web Admin Panel UI (398 lines)
+|       `-- server.js                   # Node.js Express local API/admin server (port 3000) (71 lines)
+|
+|-- reference app/                      # UI design reference screenshots (7 JPG images)
+|   |-- 6192513788049822500_119.jpg
+|   |-- 6192513788049822503_119.jpg
+|   |-- 6192513788049822504_119.jpg
+|   |-- 6192513788049822505_119.jpg
+|   |-- 6192513788049822506_119.jpg
+|   |-- 6192513788049822507_119.jpg
+|   `-- hg.jpg
+|
+|-- test/
+|   `-- widget_test.dart                # Basic smoke test for NoxFlixApp (9 lines)
+|
+|-- android/                            # Android native project
+|   |-- app/
+|   |   |-- build.gradle.kts            # Android app build config
+|   |   |-- google-services.json        # Firebase Android config
+|   |   `-- src/main/
+|   |       |-- AndroidManifest.xml     # Permissions, deep links, app config
+|   |       |-- kotlin/com/example/noxflix/MainActivity.kt
+|   |       `-- res/                    # App icons (mipmap-*) & launch styles/drawables
+|   |-- build.gradle.kts                # Root Gradle build script
+|   |-- settings.gradle.kts             # Gradle project settings
+|   |-- gradle.properties               # Gradle flags/settings
+|   `-- gradlew / gradlew.bat           # Gradle wrapper scripts
+|
+|-- ios/                                # iOS native project (Runner, Xcode proj, Info.plist, etc.)
+|-- web/                                # Web build files (index.html, manifest.json, icons)
+|-- windows/                            # Windows desktop runner (CMake + C++ runner)
+|-- linux/                              # Linux desktop runner (CMake + C++ runner)
+|-- macos/                              # macOS desktop runner (Xcode + Swift runner)
+|
+|-- .dart_tool/                         # Auto-generated Dart/Flutter tooling cache
+|-- .idea/                              # Android Studio / IntelliJ IDE settings
+|-- build/                              # Auto-generated build outputs
+|
+|-- pubspec.yaml                        # Project metadata, dependencies, assets & fonts config
+|-- pubspec.lock                        # Locked exact package versions
+|-- analysis_options.yaml               # Dart linter/analyzer rules
+|-- README.md                           # Default Flutter starter README
+|-- .gitignore                          # Git ignore rules
+|-- .metadata                           # Flutter project metadata
+|-- .flutter-plugins-dependencies       # Generated plugin dependency map
+|-- noxflix.iml                         # IDE module file
+`-- PROJECT_STRUCTURE.txt               # Ye summary file
+
+
+3. FOLDER-WISE QUICK SUMMARY (KAUNSA KAAM KAHAN HAI?)
+--------------------------------------------------------------------------------
+- Koi UI / screen change karni ho          -> lib/screens/
+- Chhota reusable widget / popup / banner  -> lib/widgets/
+- API call, cache, download, TV ya ok.ru   -> lib/services/
+- Data structure (film / series fields)    -> lib/models/
+- ANI section ke features                  -> lib/ani/
+- App colors, gradients, fonts/theme       -> lib/theme/app_theme.dart
+- App icons, font file, intro video        -> assets/ aur lib/logo/
+- PHP/Node backend ya Admin Panel          -> backend/
+- Android permissions / Firebase config    -> android/app/
+- Packages add/remove ya assets register   -> pubspec.yaml
+- Design reference screenshots             -> reference app/
+
+
+4. IMPORTANT PACKAGES (pubspec.yaml SE)
+--------------------------------------------------------------------------------
+- Video Playback : media_kit, media_kit_video, video_player, webview_flutter
+- Downloads      : background_downloader
+- Network & API  : http, connectivity_plus, encrypt, shared_preferences
+- UI & Fonts     : google_fonts, cached_network_image, flutter_animate, shimmer
+- Firebase       : firebase_core, firebase_messaging, firebase_auth
+- Device & TV    : mobile_scanner, screen_brightness, volume_controller,
+                   wakelock_plus, sensors_plus, app_links, share_plus,
+                   url_launcher, package_info_plus, app_settings
+
+
+5. CHHOTE OBSERVATIONS / NOTES
+--------------------------------------------------------------------------------
+- lib/screens/main_shell.dart me abhi 5 tabs hain: Home, Search, Downloads,
+  ANI, Settings. (lib/screens/cato_screen.dart maujood hai, par bottom bar me
+  directly nahi laga hai.)
+- pubspec.yaml ke flutter_launcher_icons section me "assets/logo/logo.png" likha
+  hai, jabki folder me abhi "assets/logo/logonox.png" file hai.
+- lib/main.dart me `import '../ani/ani_home_screen.dart';` unused import hai.
+- backend/api.php production/shared hosting (InfinityFree) ke liye bana hai,
+  aur app ke ApiService me remote URL (apknox.online/noxflixmob/...) set hai.
+- .dart_tool/, build/, android/.gradle/, aur android/build/ auto-generated
+  folders hain — inko manually edit karne ki zaroorat nahi hoti.
+
+================================================================================
+Generated on: 2026-12-31
+================================================================================

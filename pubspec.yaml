@@ -1,0 +1,76 @@
+name: noxflix
+description: "A new Flutter project."
+publish_to: 'none'
+
+version: 1.0.7+8
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Cupertino Icons
+  cupertino_icons: ^1.0.8
+
+  # Packages for NoxFlix OTT App
+  webview_flutter: ^4.10.0
+  google_fonts: ^6.2.1
+  cached_network_image: ^3.4.1
+  flutter_animate: ^4.5.2
+  shimmer: ^3.0.0
+  http: ^1.2.2
+  encrypt: ^5.0.3
+  shared_preferences: ^2.3.2
+  url_launcher: ^6.3.1
+  webview_flutter_android: ^4.14.1
+  package_info_plus: ^10.2.2
+  mobile_scanner: ^7.4.2
+  screen_brightness: ^2.1.7
+  volume_controller: ^3.4.1
+  video_player: ^2.14.1
+  share_plus: ^13.3.1
+  app_links: ^7.2.2
+  wakelock_plus: ^1.2.8
+  media_kit: ^1.2.6
+  media_kit_video: ^2.0.1
+  media_kit_libs_android_video: ^1.3.8
+  connectivity_plus: ^7.0.0
+  app_settings: ^7.0.0
+  sensors_plus: ^7.1.1
+  background_downloader: ^9.2.0
+  firebase_core: ^5.0.0
+  firebase_messaging: ^17.0.0
+
+  firebase_auth: ^7.0.1
+
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - lib/logo/
+    - assets/splash/
+    - lib/logo/logonox.png
+
+  fonts:
+    - family: Grenze
+      fonts:
+        - asset: assets/fonts/Grenze-ExtraBold.ttf
+          weight: 800
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/logo/logo.png"
+  min_sdk_android: 21
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "assets/logo/logo.png"
+  adaptive_icon_foreground_inset: 6

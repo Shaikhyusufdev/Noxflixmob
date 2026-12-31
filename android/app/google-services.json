@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "718007732390",
+    "firebase_url": "https://noxflix-a2477-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "noxflix-a2477",
+    "storage_bucket": "noxflix-a2477.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:718007732390:android:306ae18e6169e955060c67",
+        "android_client_info": {
+          "package_name": "com.example.noxflix"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJz9cjyIyG1FJtNr6EsLNkSYA-ofrlbGo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
