@@ -35,7 +35,7 @@ Widget aniSectionTitle(String t) => Padding(
   ]),
 );
 
-/// Server chunne ka bottom-sheet popup
+/// Server chunne ka bottom-sheet popup (har server ka alag bordered card)
 Future<AniServer?> aniPickServer(BuildContext context, List<AniServer> servers, {AniServer? current}) {
   return showModalBottomSheet<AniServer>(
     context: context,
@@ -43,21 +43,60 @@ Future<AniServer?> aniPickServer(BuildContext context, List<AniServer> servers, 
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const SizedBox(height: 14),
-        const Text('Select Server', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        Flexible(
-          child: ListView(shrinkWrap: true, children: [
-            for (final s in servers)
-              ListTile(
-                leading: Icon(Icons.dns_rounded, color: s.id == current?.id ? AppTheme.primaryNeon : Colors.white70),
-                title: Text(s.name, style: TextStyle(color: s.id == current?.id ? AppTheme.primaryNeon : Colors.white, fontWeight: FontWeight.w700)),
-                trailing: s.id == current?.id ? Icon(Icons.check, color: AppTheme.primaryNeon) : null,
-                onTap: () => Navigator.pop(ctx, s),
-              ),
-          ]),
-        ),
         const SizedBox(height: 10),
+        Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+        const SizedBox(height: 12),
+        const Text('Select Server', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        Flexible(
+          child: ListView.separated(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+            itemCount: servers.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (_, i) {
+              final s = servers[i];
+              final sel = s.id == current?.id;
+              return Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => Navigator.pop(ctx, s),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: sel ? AppTheme.primaryNeon.withValues(alpha: 0.14) : AppTheme.surfaceCard,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: sel ? AppTheme.primaryNeon : Colors.white.withValues(alpha: 0.16),
+                        width: sel ? 1.4 : 1,
+                      ),
+                    ),
+                    child: Row(children: [
+                      Icon(Icons.dns_rounded, color: sel ? AppTheme.primaryNeon : Colors.white70, size: 20),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          s.name,
+                          style: TextStyle(
+                            color: sel ? AppTheme.primaryNeon : Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        sel ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+                        color: sel ? AppTheme.primaryNeon : Colors.white38,
+                        size: 20,
+                      ),
+                    ]),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
       ]),
     ),
   );

@@ -1,0 +1,119 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOXFLIX Admin</title><link rel="stylesheet" href="styles.css"></head><body>
+<header class="nav"><a class="brand" href="index.html"><b>N</b> NOXFLIX <span class="muted">&nbsp;ADMIN</span></a><a href="index.html">View website ↗</a></header>
+
+<div id="loginView" class="panel login"><div class="eyebrow">PRIVATE CONTROL PANEL</div><h1>Admin Login</h1><p class="muted">Sign in to manage titles and servers.</p>
+<form id="loginForm"><div class="field"><label>Admin password</label><input id="password" type="password" required autocomplete="current-password"></div><button type="submit">Unlock Admin</button><div id="loginStatus" class="status"></div></form></div>
+
+<main id="adminView" class="adminwrap" hidden>
+<div class="row"><div><div class="eyebrow">NOXFLIX CONTROL CENTER</div><h1>Admin Panel</h1></div><div style="text-align:right;flex:0 0 auto"><button id="logout" class="secondary">Log out</button></div></div>
+<div id="stats" class="stats"></div>
+
+<div class="tools" style="margin:14px 0">
+<button type="button" class="iconbtn" data-view="home">🏠 Home</button>
+<button type="button" class="iconbtn secondary" data-view="series">📺 Series</button>
+<button type="button" class="iconbtn secondary" data-view="add">➕ Add / Edit</button>
+<button type="button" class="iconbtn secondary" data-view="cats">🗂 Categories</button>
+<button type="button" class="iconbtn secondary" data-view="hero">⭐ Hero</button>
+<button type="button" class="iconbtn secondary" data-view="promo">🖼 Promo Banner</button>
+<button type="button" class="iconbtn secondary" data-view="list">📋 Table</button>
+<button type="button" class="iconbtn secondary" data-view="servers">🖥 Servers</button>
+<button type="button" class="iconbtn secondary" data-view="dlservers">⬇ Download Servers</button>
+<button type="button" class="iconbtn secondary" data-view="notify">🔔 Notify</button>
+<button type="button" class="iconbtn secondary" data-view="upd">🔄 Update</button>
+</div>
+
+<section class="panel" id="vHome"><h2>Library</h2>
+<div class="tools"><input id="hSearch" class="search" style="max-width:none" placeholder="Search…"><select id="hCat" class="search" style="max-width:none"><option value="">All categories</option></select></div>
+<div id="homeGrid"></div></section>
+
+<section class="panel" id="vSeries" hidden><h2>Series</h2>
+<div class="panel" id="managePanel" hidden style="margin:12px 0"><h2 id="manageHead">Manage</h2><div id="manageBody"></div><button type="button" id="manageClose" class="secondary">Close</button><div id="manageStatus" class="status"></div></div>
+<div id="seriesGrid"></div></section>
+
+<section class="panel" id="vAdd" hidden><h2 id="formHead">Add a movie or series</h2>
+<div class="field"><label>TMDB API key / token (sirf ek baar, is browser me save rehta hai)</label><input id="tmdbKey" placeholder="TMDB key ya Read Access Token" autocomplete="off"></div>
+<form id="titleForm"><input type="hidden" id="titleId">
+<div class="row"><div class="field"><label>Title *</label><input id="title" required maxlength="255"></div>
+<div class="field"><label>Type *</label><select id="type"><option value="movie">Movie</option><option value="tv">TV Series</option></select></div>
+<div class="field"><label>TMDB ID (optional)</label><input id="tmdbId" placeholder="khaali chhodo to title se dhundhega"></div></div>
+<div class="field"><label>Show on</label><select id="placement"><option value="ani">ANI tab only</option><option value="home">Home only</option><option value="both">Both (ANI tab + Home)</option></select></div>
+<div class="field"><label>Categories (ANI tab me kis row me dikhe)</label><div id="catBoxes"></div></div>
+<div class="field"><label>Servers for this title</label><select id="srvMode"><option value="all">All servers</option><option value="selected">Selected servers only</option></select><div id="srvList" style="display:none;margin-top:8px"></div></div>
+<div class="field"><label>IMDb ID (optional, jaise tt0111161)</label><input id="imdbId" placeholder="tt1234567 — khaali chhodo to TMDB ID ya title se dhundhega"></div>
+<div class="field" id="okField"><label>ok.ru video link / ID (optional, sirf Movie ke liye. Series ke episodes ka link Manage me)</label><input id="okId" placeholder="https://ok.ru/video/123456789 ya sirf ID" maxlength="255"></div>
+<label><input id="visible" type="checkbox" checked> Visible on public website</label><br><br>
+<label><input id="heroOn" type="checkbox"> Show in ANI hero banner (ANI home ke upar slider me)</label><br><br>
+<label><input id="heroHomeOn" type="checkbox"> Show in HOME hero banner (NoxFlix Home ke upar slider me)</label><br><br>
+<button type="button" id="fetchBtn" class="secondary">✨ Auto-fill from TMDB</button>
+<img id="posterPrev" class="preview" alt="" style="width:90px;display:none;margin-top:12px">
+
+<details id="advanced" style="margin-top:14px"><summary>Details (auto bharte hain, chaho to badal sakte ho)</summary>
+<div class="row"><div class="field"><label>Release year</label><input id="year" placeholder="2026"></div></div>
+<div class="row" id="tvOnly"><div class="field"><label>Total seasons</label><input id="seasons" type="number" min="1" max="100"></div><div class="field"><label>Episodes per season (max)</label><input id="episodes" type="number" min="1" max="5000"></div></div>
+<div id="seasonBox" style="display:none;margin:10px 0"><label>Episodes per season</label><div id="seasonRows"></div><button type="button" id="addSeason" class="secondary iconbtn">+ Season</button></div>
+<div class="row"><div class="field"><label>Poster image URL</label><input id="poster" type="url" placeholder="https://..."></div><div class="field"><label>Backdrop image URL</label><input id="backdrop" type="url" placeholder="https://..."></div></div>
+<div class="field"><label>Description</label><textarea id="overview"></textarea></div></details>
+
+<br><button type="submit">Save title</button> <button type="button" id="resetForm" class="secondary">Clear form</button><div id="titleStatus" class="status"></div></form></section>
+
+<section class="panel" id="vCats" hidden><h2>Categories &amp; rows</h2>
+<p class="muted">Yahan se ANI tab aur Home ki rows control hoti hain: naam badlo, Hide / Show karo, ↑ ↓ se order badlo. Nayi category banate waqt "Show on" chuno (ANI tab / Home / Both). Title ko category me daalne ke liye Add / Edit form me category tick karo. "fixed row" wali rows delete nahi hoti, bas Hide ho sakti hain. Home par sirf ANI wali rows yahan se chalti hain; ok.ru wali rows (Continue Watching, Trending, Top 10 etc.) jaisi hain waisi rahengi.</p>
+<form id="catForm" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><input id="catName" required maxlength="60" placeholder="Nayi category (jaise: Anime, Hindi Dubbed)" style="flex:1 1 220px"><select id="catPlace" style="flex:0 0 auto;max-width:170px"><option value="ani">Show on: ANI tab</option><option value="home">Show on: Home</option><option value="both">Show on: Both</option></select><button type="submit">Add category</button></form>
+<div id="catStatus" class="status"></div><div id="catList"></div></section>
+
+<section class="panel" id="vHero" hidden><h2>ANI Hero banner</h2>
+<p class="muted">Yahan wo titles hain jo app ke ANI home ke upar hero slider me dikhte hain. Order ↑ ↓ se badlo. Title add karne ke teen tareeke: neeche dropdown, Add / Edit form ka "Show in ANI hero banner" tick, ya Home library card ka "☆ Hero" button. Agar yahan koi title nahi hai to app me latest 5 titles hero me dikhte hain.</p>
+<div class="tools"><select id="heroPick" class="search" style="max-width:none"><option value="">Title chuno…</option></select><button type="button" id="heroAdd" class="iconbtn">Add to hero</button></div>
+<div id="heroStatus" class="status"></div><div id="heroList"></div>
+<h2 style="margin-top:26px">HOME Hero banner</h2>
+<p class="muted">Yahan wo ANI titles hain jo NoxFlix Home ke upar hero slider me (normal films ke baad) dikhte hain. Ye list ANI hero se alag hai. Order ↑ ↓ se badlo.</p>
+<div class="tools"><select id="heroPickHome" class="search" style="max-width:none"><option value="">Title chuno…</option></select><button type="button" id="heroAddHome" class="iconbtn">Add to Home hero</button></div>
+<div id="heroStatusHome" class="status"></div><div id="heroListHome"></div>
+    <h2 style="margin-top:26px">HOME Top 10</h2>
+<p class="muted">NoxFlix Home ki Top 10 row. Upar wala = rank 1. Max 10 titles. Order ↑ ↓ se badlo. Agar yahan koi title nahi hai to purani ok.ru wali Top 10 dikhegi.</p>
+<div class="tools"><input id="topSearch" class="search" style="max-width:none" placeholder="Title ka naam type karo…" autocomplete="off"></div>
+<div id="topResults"></div>
+<div id="topSel" class="panel" hidden style="margin:10px 0;padding:12px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><b id="topSelName" style="flex:1 1 160px"></b><span>Rank:</span><input id="topRank" type="number" min="1" max="10" value="1" style="max-width:90px"><button type="button" id="topSet" class="iconbtn">Set rank</button><button type="button" id="topCancel" class="secondary iconbtn">Cancel</button></div></div>
+<div id="heroStatusTop" class="status"></div><div id="heroListTop"></div>
+</section>
+
+<section class="panel" id="vList" hidden><h2>Movies &amp; series</h2>
+<div class="tools"><input id="tSearch" class="search" style="max-width:none" placeholder="Search titles…"><select id="tFilter" class="search" style="max-width:none"><option value="">All types</option><option value="movie">Movies</option><option value="tv">Series</option><option value="hidden">Hidden only</option></select><button id="refreshAll" class="secondary" type="button">🔄 Refresh all from TMDB</button><button id="syncCastAll" class="secondary" type="button">🎭 Sync Cast &amp; Details (All)</button><select id="bulkPlace" class="search" style="max-width:none"><option value="">Bulk: set Show on (filtered list)…</option><option value="ani">→ ANI tab only</option><option value="home">→ Home only</option><option value="both">→ Both</option></select><button id="exportBtn" class="secondary" type="button">⬇ Export backup</button><button id="importBtn" class="secondary" type="button">⬆ Import backup</button><input id="importFile" type="file" accept="application/json" hidden></div>
+<div class="tablewrap"><table><thead><tr><th>Title</th><th>Type</th><th>TMDB</th><th>S / Ep</th><th>Status</th><th>Actions</th></tr></thead><tbody id="titlesTable"></tbody></table></div><div id="importStatus" class="status"></div></section>
+
+<section class="panel" id="vServers" hidden><h2>Servers</h2><p class="muted">Turn ON/OFF, change order (top = default server), and set sandbox per server. Some servers refuse to play inside a sandbox, so turn Sandbox OFF only for those.</p>
+<div id="providersList"></div>
+<details id="provDetails" style="margin-top:18px"><summary id="provHead">Add custom server</summary>
+<form id="providerForm"><input type="hidden" id="pid"><div class="row"><div class="field"><label>Key (unique)</label><input id="pkey" required placeholder="server-one"></div><div class="field"><label>Display name</label><input id="pname" required placeholder="Server One"></div></div>
+<div class="field"><label>Movie URL template ({tmdbId})</label><input id="pmovie" required placeholder="https://server.example/movie/{tmdbId}"></div>
+<div class="field"><label>TV URL template ({tmdbId}, {season}, {episode})</label><input id="ptv" required placeholder="https://server.example/tv/{tmdbId}/{season}/{episode}"></div>
+<label><input id="penabled" type="checkbox" checked> Enabled</label> &nbsp; <label><input id="psandbox" type="checkbox" checked> Sandbox (blocks pop-ups)</label><br><br>
+<button type="submit">Save server</button> <button type="button" id="pcancel" class="secondary">Cancel</button><div id="providerStatus" class="status"></div></form></details></section>
+    
+<section class="panel" id="vPromo" hidden><h2>Promo Banner</h2>
+<p class="muted">NoxFlix Home par hero ke neeche ek banner dikhega. Dabane par neeche wala link app ke andar player me khulega (portrait + landscape). ON/OFF yahin se.</p>
+<div class="field"><label><input id="promoOn" type="checkbox"> Banner ON (Home par dikhega)</label></div>
+<div class="field"><label>Banner image URL</label><input id="promoImg" type="url" placeholder="https://..."></div>
+<img id="promoPrev" class="preview" alt="" style="width:240px;display:none;margin:8px 0">
+<div class="field"><label>Click par khulne wala player link (apni website)</label><input id="promoUrl" type="url" placeholder="https://teri-website/..."></div>
+<div class="field"><label>Player title (optional)</label><input id="promoTitle" maxlength="120"></div>
+<button type="button" id="promoSave">Save banner</button><div id="promoStatus" class="status"></div></section>
+
+<section class="panel" id="vDlServers" hidden><h2>Download Servers</h2>
+<p class="muted">Yahan se app ke Download button ke liye servers add/manage karo (e.g. https://vidvault.to/movie/{tmdbId} aur https://vidvault.to/tv/{tmdbId}/{season}/{episode}). App me Download dabane par inhi enabled servers ki list dikhegi (ok.ru se alag).</p>
+<div id="dlServersList"></div>
+<details id="dlProvDetails" style="margin-top:18px"><summary id="dlProvHead">Add download server</summary>
+<form id="dlProviderForm"><input type="hidden" id="dlid">
+<div class="row"><div class="field"><label>Key (unique) *</label><input id="dlkey" required placeholder="vidvault"></div><div class="field"><label>Display name *</label><input id="dlname" required placeholder="VidVault"></div><div class="field"><label>Source type</label><select id="dltype"><option value="api">JSON API (returns qualities/URLs)</option><option value="hls">Direct HLS (.m3u8)</option><option value="mp4">Direct MP4</option><option value="web">Web / Embed Download Page</option></select></div></div>
+<div class="field"><label>Movie URL template ({tmdbId}) *</label><input id="dlmovie" required placeholder="https://vidvault.to/movie/{tmdbId}"></div>
+<div class="field"><label>TV URL template ({tmdbId}, {season}, {episode}) *</label><input id="dltv" required placeholder="https://vidvault.to/tv/{tmdbId}/{season}/{episode}"></div>
+<label><input id="dlenabled" type="checkbox" checked> Enabled</label> &nbsp; <label><input id="dlallowed" type="checkbox" checked> Download Allowed</label><br><br>
+<button type="submit">Save download server</button> <button type="button" id="dlcancel" class="secondary">Cancel</button><div id="dlProviderStatus" class="status"></div></form></details></section>
+
+<section class="panel" id="vNotify" hidden><div class="row" style="margin-bottom:10px"><h2>🔔 Notify</h2><a href="https://apknox.online/noxflixmob/notify.php" target="_blank" class="secondary iconbtn" style="flex:0 0 auto">Open ↗</a></div>
+<iframe src="https://apknox.online/noxflixmob/notify.php" style="width:100%;height:78vh;border:1px solid #262638;border-radius:12px;background:#0f0f19"></iframe></section>
+
+<section class="panel" id="vUpd" hidden><div class="row" style="margin-bottom:10px"><h2>🔄 App Update</h2><a href="https://apknox.online/noxflixmob/admin.php?tab=upd" target="_blank" class="secondary iconbtn" style="flex:0 0 auto">Open ↗</a></div>
+<iframe src="https://apknox.online/noxflixmob/admin.php?tab=upd" style="width:100%;height:78vh;border:1px solid #262638;border-radius:12px;background:#0f0f19"></iframe></section>
+    
+</main><script src="admin.js?v=28"></script></body></html>

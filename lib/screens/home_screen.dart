@@ -8,7 +8,7 @@ import '../services/ok_resolver.dart';
 import '../services/watch_history.dart';
 import '../theme/app_theme.dart';
 import '../widgets/hero_banner_slider.dart';
-import '../widgets/category_tabs.dart';
+import '../widgets/liquid_glass_bubbles.dart';
 import '../widgets/film_card.dart';
 import '../widgets/film_row.dart';
 import '../widgets/no_internet_view.dart';
@@ -411,9 +411,46 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     return out;
   }
-  /// Is category ki saari entries (films + har series ka ek card)
-  List<ShortFilm> _filmsIn(String cat) => _collapse(_allFilms
-      .where((f) => _catOf(f).toLowerCase() == cat.toLowerCase()));
+  /// Home ke liye separate Admin categories (placement: home | both)
+  List<AniCat> get _aniHomeCustomCats {
+    final l = _aniCats
+        .where((c) => c.kind == 'custom' && (c.placement == 'home' || c.placement == 'both'))
+        .toList()
+      ..sort((a, b) {
+        final s = a.homeOrder.compareTo(b.homeOrder);
+        return s != 0 ? s : a.id.compareTo(b.id);
+      });
+    return l;
+  }
+
+  /// Bubbles list: 'All' + Home-specific Admin categories + legacy ok.ru categories
+  List<String> get _homeBubbleCats {
+    final seen = <String>{'all'};
+    final out = <String>['All'];
+    void add(String s) {
+      final t = s.trim();
+      if (t.isNotEmpty && seen.add(t.toLowerCase())) out.add(t);
+    }
+
+    for (final c in _aniHomeCustomCats) {
+      add(c.name);
+    }
+    for (final c in _categories) {
+      add(c);
+    }
+    return out;
+  }
+
+  /// Is category ki saari entries (films + series + matching Home ANI titles)
+  List<ShortFilm> _filmsIn(String cat) {
+    final base = _collapse(_allFilms
+        .where((f) => _catOf(f).toLowerCase() == cat.toLowerCase()));
+    final match = _aniHomeCustomCats.where((c) => c.name.trim().toLowerCase() == cat.toLowerCase());
+    if (match.isEmpty) return base;
+    final id = match.first.id;
+    final ani = _aniHome.where((m) => m.cats.contains(id)).map((m) => aniToFilm(m));
+    return [...ani, ...base];
+  }
 
   /// 'All' me: har category ki alag row, admin ke order me
   List<Widget> _categoryRows() {
@@ -470,6 +507,66 @@ class _HomeScreenState extends State<HomeScreen> {
     // Ad chalte waqt hi link nikalna shuru
     OkResolver.prefetch(film.okRuVideoId);
     playWithAd(context, PlayerScreen(film: film));
+  }
+
+  Widget _liquidGlassCatoBar({
+    required List<String> categories,
+    required String selected,
+    required ValueChanged<String> onSelect,
+  }) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          height: 42,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.white.withValues(alpha: 0.16),
+                Colors.black.withValues(alpha: 0.35),
+                AppTheme.primaryNeon.withValues(alpha: 0.10),
+              ],
+            ),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+          ),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            itemCount: categories.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            itemBuilder: (_, i) {
+              final c = categories[i];
+              final on = c == selected;
+              return GestureDetector(
+                onTap: () => onSelect(c),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    color: on ? AppTheme.primaryNeon.withValues(alpha: 0.24) : Colors.transparent,
+                    border: on ? Border.all(color: AppTheme.primaryNeon.withValues(alpha: 0.8)) : null,
+                  ),
+                  child: Text(
+                    c,
+                    style: TextStyle(
+                      color: on ? AppTheme.primaryNeon : Colors.white.withValues(alpha: 0.9),
+                      fontSize: 12.5,
+                      fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   // ───────── Category filter view ─────────
@@ -589,22 +686,30 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    const Text(
-                      'NoxFlix',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
+                    const SizedBox(width: 8),
+                    const Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'NoxFlix',
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
                 actions: [
-
                   IconButton(
-                    icon: const Icon(Icons.settings_outlined, color: Colors.white, size: 22),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                    icon: const Icon(Icons.settings_outlined, color: Colors.white, size: 21),
                     tooltip: 'Settings',
                     onPressed: () {
                       Navigator.of(context).push(
@@ -614,8 +719,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   // Connect with TV
                   IconButton(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
                     icon: Icon(Icons.tv_rounded,
-                        color: AppTheme.primaryNeon, size: 22),
+                        color: AppTheme.primaryNeon, size: 21),
                     tooltip: 'Connect with TV',
                     onPressed: () {
                       Navigator.of(context).push(
@@ -626,15 +733,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   // Telegram Join Button
                   IconButton(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
                     icon: const Icon(Icons.send_rounded,
-                        color: Color(0xFF29B6F6), size: 20),
+                        color: Color(0xFF29B6F6), size: 19),
                     tooltip: 'Join Community',
                     onPressed: _showTelegramPopup,
                   ),
                   // Search
                   IconButton(
+                    padding: const EdgeInsets.only(left: 6, right: 10),
+                    constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
                     icon: const Icon(Icons.search_rounded,
-                        color: Colors.white, size: 22),
+                        color: Colors.white, size: 21),
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -656,15 +767,40 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 )
               else ...[
-                  // 1. Hero banner
+                  // 1. Hero banner + individual floating Liquid Glass Cato Bubbles on top
                   if (_heroFilms.isNotEmpty)
                     SliverToBoxAdapter(
-                      child: HeroBannerSlider(
-                        films: _heroFilms,
-                        onPlayPressed: _onPlayTap,
-                        onInfoPressed: _onFilmTap,
+                      child: Stack(
+                        children: [
+                          HeroBannerSlider(
+                            films: _heroFilms,
+                            onPlayPressed: _onPlayTap,
+                            onInfoPressed: _onFilmTap,
+                          ),
+                          if (_homeBubbleCats.length > 1)
+                            Positioned(
+                              top: 12,
+                              left: 0,
+                              right: 0,
+                              child: LiquidGlassBubbles(
+                                items: _homeBubbleCats,
+                                selected: _selectedCategory,
+                                onSelected: (cat) => setState(() => _selectedCategory = cat),
+                              ),
+                            ),
+                        ],
+                      ),
+                    )
+                  else ...[
+                    const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                    SliverToBoxAdapter(
+                      child: LiquidGlassBubbles(
+                        items: _homeBubbleCats,
+                        selected: _selectedCategory,
+                        onSelected: (cat) => setState(() => _selectedCategory = cat),
                       ),
                     ),
+                  ],
 
                   if (_promo != null)
                     SliverToBoxAdapter(
@@ -689,21 +825,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-
-                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
-
-                  // 2. Category tabs (admin ke order me)
-                  SliverToBoxAdapter(
-                    child: CategoryTabs(
-                      categories: _categories,
-                      selectedCategory: _selectedCategory,
-                      onCategorySelected: (cat) {
-                        setState(() {
-                          _selectedCategory = cat;
-                        });
-                      },
-                    ),
-                  ),
 
                   const SliverToBoxAdapter(child: SizedBox(height: 16)),
 

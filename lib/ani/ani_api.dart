@@ -24,29 +24,82 @@ class AniMedia {
   final List<int>? seasonEps;
   /// Kitne episodes ke paas ok.ru link hai
   final int? okEps;
-  AniMedia({required this.id, required this.title, required this.type, this.tmdbId, this.year, this.poster, this.backdrop, this.overview, this.okId, this.seasons, this.episodes, this.placement = 'ani', this.cats = const [], this.servers, this.seasonEps, this.okEps});
+  /// Titles API se seedha aayi hui cast & meta (credits.php ke bina bhi kaam kare)
+  final List<AniCastMember> cast;
+  final String tagline, director;
+  final double? rating;
+  final int? runtime;
+  final List<String> genres;
+
+  AniMedia({
+    required this.id,
+    required this.title,
+    required this.type,
+    this.tmdbId,
+    this.year,
+    this.poster,
+    this.backdrop,
+    this.overview,
+    this.okId,
+    this.seasons,
+    this.episodes,
+    this.placement = 'ani',
+    this.cats = const [],
+    this.servers,
+    this.seasonEps,
+    this.okEps,
+    this.cast = const [],
+    this.tagline = '',
+    this.director = '',
+    this.rating,
+    this.runtime,
+    this.genres = const [],
+  });
   bool get showAni => placement == 'ani' || placement == 'both';
   bool get showHome => placement == 'home' || placement == 'both';
   bool get isTv => type == 'tv';
 
-  factory AniMedia.fromJson(Map<String, dynamic> j) => AniMedia(
-    id: _i(j['id']) ?? 0,
-    title: '${j['title'] ?? ''}',
-    type: '${j['type'] ?? 'movie'}',
-    tmdbId: _s(j['tmdb_id']),
-    year: _s(j['year']),
-    poster: _s(j['poster_url']),
-    backdrop: _s(j['backdrop_url']),
-    overview: _s(j['overview']),
-    okId: _s(j['ok_id']),
-    seasons: _i(j['seasons']),
-    episodes: _i(j['episodes']),
-    placement: (_s(j['placement']) ?? 'ani').toLowerCase(),
-    cats: j['cats'] is List ? [for (final c in j['cats']) if (_i(c) != null) _i(c)!] : const [],
-    servers: j['servers'] is List ? [for (final s in j['servers']) '$s'] : null,
-    seasonEps: j['season_eps'] is List ? [for (final n in j['season_eps']) _i(n) ?? 0] : null,
-    okEps: _i(j['ok_eps']),
-  );
+  AniDetails? get embeddedDetails =>
+      (cast.isNotEmpty || tagline.isNotEmpty || director.isNotEmpty || genres.isNotEmpty || (rating ?? 0) > 0 || (runtime ?? 0) > 0)
+          ? AniDetails(
+              tagline: tagline,
+              overview: overview ?? '',
+              rating: rating,
+              runtime: runtime,
+              genres: genres,
+              cast: cast,
+              director: director,
+            )
+          : null;
+
+  factory AniMedia.fromJson(Map<String, dynamic> j) {
+    final meta = j['meta_json'] is Map ? Map<String, dynamic>.from(j['meta_json'] as Map) : const <String, dynamic>{};
+    final castRaw = j['cast_json'] is List ? (j['cast_json'] as List) : const [];
+    return AniMedia(
+      id: _i(j['id']) ?? 0,
+      title: '${j['title'] ?? ''}',
+      type: '${j['type'] ?? 'movie'}',
+      tmdbId: _s(j['tmdb_id']),
+      year: _s(j['year']),
+      poster: _s(j['poster_url']),
+      backdrop: _s(j['backdrop_url']),
+      overview: _s(j['overview']),
+      okId: _s(j['ok_id']),
+      seasons: _i(j['seasons']),
+      episodes: _i(j['episodes']),
+      placement: (_s(j['placement']) ?? 'ani').toLowerCase(),
+      cats: j['cats'] is List ? [for (final c in j['cats']) if (_i(c) != null) _i(c)!] : const [],
+      servers: j['servers'] is List ? [for (final s in j['servers']) '$s'] : null,
+      seasonEps: j['season_eps'] is List ? [for (final n in j['season_eps']) _i(n) ?? 0] : null,
+      okEps: _i(j['ok_eps']),
+      cast: [for (final c in castRaw) if (c is Map) AniCastMember.fromJson(Map<String, dynamic>.from(c))],
+      tagline: '${meta['tagline'] ?? ''}',
+      director: '${meta['director'] ?? ''}',
+      rating: meta['rating'] is num ? (meta['rating'] as num).toDouble() : double.tryParse('${meta['rating']}'),
+      runtime: _i(meta['runtime']),
+      genres: meta['genres'] is List ? [for (final g in meta['genres']) '$g'] : const [],
+    );
+  }
 }
 
 /// Website admin ki row / category.
@@ -109,9 +162,82 @@ class AniServer {
       .replaceAll('{color_name}', 'red');
 }
 
+class AniDownloadServer {
+  final int id;
+  final String key;
+  final String name;
+  final String sourceType; // 'api' | 'hls' | 'mp4' | 'web'
+  final String movieTpl;
+  final String tvTpl;
+  final bool downloadAllowed;
+
+  AniDownloadServer({
+    required this.id,
+    required this.key,
+    required this.name,
+    required this.sourceType,
+    required this.movieTpl,
+    required this.tvTpl,
+    this.downloadAllowed = true,
+  });
+
+  factory AniDownloadServer.fromJson(Map<String, dynamic> j) => AniDownloadServer(
+    id: _i(j['id']) ?? 0,
+    key: '${j['server_key'] ?? ''}',
+    name: '${j['name'] ?? ''}',
+    sourceType: ('${j['source_type'] ?? 'web'}').toLowerCase(),
+    movieTpl: '${j['movie_template'] ?? ''}',
+    tvTpl: '${j['tv_template'] ?? ''}',
+    downloadAllowed: j['download_allowed'] == true || (_i(j['download_allowed']) ?? 1) != 0,
+  );
+
+  String urlFor(AniMedia m, int season, int episode) => (m.isTv ? tvTpl : movieTpl)
+      .replaceAll('{tmdbId}', Uri.encodeComponent(m.tmdbId ?? ''))
+      .replaceAll('{season}', '$season')
+      .replaceAll('{episode}', '$episode');
+}
+
 class AniPromo {
   final String img, url, title;
   AniPromo({required this.img, required this.url, required this.title});
+}
+
+class AniCastMember {
+  final String name, character, photoUrl;
+  AniCastMember({required this.name, required this.character, required this.photoUrl});
+  factory AniCastMember.fromJson(Map<String, dynamic> j) => AniCastMember(
+    name: '${j['name'] ?? ''}',
+    character: '${j['character'] ?? ''}',
+    photoUrl: '${j['photo'] ?? ''}',
+  );
+}
+
+class AniDetails {
+  final String tagline, overview, director;
+  final double? rating;
+  final int? runtime;
+  final List<String> genres;
+  final List<AniCastMember> cast;
+  AniDetails({
+    required this.tagline,
+    required this.overview,
+    this.director = '',
+    this.rating,
+    this.runtime,
+    this.genres = const [],
+    this.cast = const [],
+  });
+  factory AniDetails.fromJson(Map<String, dynamic> j) => AniDetails(
+    tagline: '${j['tagline'] ?? ''}',
+    overview: '${j['overview'] ?? ''}',
+    director: '${j['director'] ?? ''}',
+    rating: j['rating'] is num ? (j['rating'] as num).toDouble() : double.tryParse('${j['rating']}'),
+    runtime: _i(j['runtime']),
+    genres: j['genres'] is List ? [for (final g in j['genres']) '$g'] : const [],
+    cast: j['cast'] is List
+        ? [for (final c in j['cast']) if (c is Map) AniCastMember.fromJson(Map<String, dynamic>.from(c))]
+        : const [],
+  );
 }
 
 class AniApi {
@@ -209,4 +335,23 @@ class AniApi {
 
   static Future<List<AniEp>> episodes(int titleId) async =>
       ((await _get('episodes.php?title_id=$titleId'))['episodes'] as List).map((e) => AniEp.fromJson(e as Map<String, dynamic>)).toList();
+
+  static Future<List<AniDownloadServer>> downloadServers() async {
+    final list = ((await _get('dl_servers.php'))['servers'] as List?) ?? const [];
+    return list
+        .whereType<Map>()
+        .map((e) => AniDownloadServer.fromJson(Map<String, dynamic>.from(e)))
+        .where((s) => s.downloadAllowed && s.name.isNotEmpty)
+        .toList();
+  }
+
+  static Future<AniDetails?> details(String tmdbId, String type) async {
+    if (tmdbId.trim().isEmpty) return null;
+    try {
+      final j = await _get('credits.php?tmdb_id=${Uri.encodeComponent(tmdbId)}&type=${type == 'tv' ? 'tv' : 'movie'}');
+      return AniDetails.fromJson(j);
+    } catch (_) {
+      return null;
+    }
+  }
 }

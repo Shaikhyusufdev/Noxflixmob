@@ -18,6 +18,22 @@ class DlOption {
   String get label => q.label;
 }
 
+/// Admin-configured download server se mili quality/stream option
+class ResolvedDlOption {
+  final String label;
+  final String url;
+  final bool isHls;
+  final int? bytes;
+  final Map<String, String> headers;
+  const ResolvedDlOption({
+    required this.label,
+    required this.url,
+    this.isHls = false,
+    this.bytes,
+    this.headers = const {},
+  });
+}
+
 String fmtBytes(num b) {
   if (b <= 0) return '0 MB';
   const k = 1024;
@@ -42,6 +58,8 @@ class DownloadItem {
   double progress;
   int totalBytes;
   final int createdAt;
+  final String directUrl;
+  final bool isHls;
 
   DownloadItem({
     required this.id,
@@ -57,12 +75,14 @@ class DownloadItem {
     this.progress = 0,
     this.totalBytes = 0,
     int? createdAt,
+    this.directUrl = '',
+    this.isHls = false,
   }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch;
 
   DownloadTask get task =>
       DownloadTask.fromJson(Map<String, dynamic>.from(taskJson));
 
-  String get taskId => '${taskJson['taskId']}';
+  String get taskId => '${taskJson['taskId'] ?? ''}';
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -78,6 +98,8 @@ class DownloadItem {
     'progress': progress,
     'totalBytes': totalBytes,
     'createdAt': createdAt,
+    'directUrl': directUrl,
+    'isHls': isHls,
   };
 
   factory DownloadItem.fromJson(Map<String, dynamic> j) => DownloadItem(
@@ -85,16 +107,18 @@ class DownloadItem {
     title: '${j['title']}',
     subtitle: '${j['subtitle'] ?? ''}',
     thumb: '${j['thumb'] ?? ''}',
-    okId: '${j['okId']}',
+    okId: '${j['okId'] ?? ''}',
     quality: '${j['quality'] ?? ''}',
     qualityLabel: '${j['qualityLabel'] ?? ''}',
     filePath: '${j['filePath'] ?? ''}',
-    taskJson: Map<String, dynamic>.from(j['task'] as Map),
+    taskJson: Map<String, dynamic>.from((j['task'] as Map?) ?? const {}),
     state: DlState.values.firstWhere((s) => s.name == j['state'],
         orElse: () => DlState.failed),
     progress: ((j['progress'] ?? 0) as num).toDouble(),
     totalBytes: ((j['totalBytes'] ?? 0) as num).toInt(),
     createdAt: ((j['createdAt'] ?? 0) as num).toInt(),
+    directUrl: '${j['directUrl'] ?? ''}',
+    isHls: j['isHls'] == true,
   );
 }
 
@@ -184,11 +208,11 @@ class DownloadService {
   }
 
   /// File ka size bina download kiye (sirf headers padh ke connection band)
-  Future<int?> _probeSize(String url) async {
+  Future<int?> _probeSize(String url, {Map<String, String>? headers}) async {
     final client = http.Client();
     try {
       final req = http.Request('GET', Uri.parse(url))
-        ..headers.addAll({...OkResolver.playHeaders, 'Range': 'bytes=0-0'});
+        ..headers.addAll({...(headers ?? OkResolver.playHeaders), 'Range': 'bytes=0-0'});
       final resp = await client.send(req).timeout(const Duration(seconds: 6));
       final cr = resp.headers['content-range'];
       if (cr != null && cr.contains('/')) {
@@ -202,6 +226,101 @@ class DownloadService {
       client.close();
     }
     return null;
+  }
+
+  Future<int?> probeUrlSize(String url, {Map<String, String>? headers}) =>
+      _probeSize(url, headers: headers ?? const {});
+
+  /// Admin JSON API server se stream/quality options parse karta hai
+  Future<List<ResolvedDlOption>> resolveApiOptions(
+    String apiUrl, {
+    Map<String, String> headers = const {},
+  }) async {
+    final r = await http
+        .get(Uri.parse(apiUrl), headers: headers)
+        .timeout(const Duration(seconds: 15));
+    if (r.statusCode != 200) return const [];
+    final body = r.body.trimLeft();
+    if (!body.startsWith('{') && !body.startsWith('[')) return const [];
+    final decoded = jsonDecode(body);
+    final rawList = <Map<String, dynamic>>[];
+
+    void collect(dynamic node) {
+      if (node is List) {
+        for (final e in node) {
+          if (e is Map) rawList.add(Map<String, dynamic>.from(e));
+        }
+      } else if (node is Map) {
+        for (final k in const ['sources', 'qualities', 'streams', 'files', 'downloads', 'links']) {
+          if (node[k] is List) {
+            collect(node[k]);
+            return;
+          }
+        }
+        if (node['url'] != null || node['file'] != null || node['hls'] != null) {
+          rawList.add(Map<String, dynamic>.from(node));
+        }
+      }
+    }
+
+    collect(decoded);
+    final out = <ResolvedDlOption>[];
+    for (final m in rawList) {
+      final u = '${m['url'] ?? m['file'] ?? m['src'] ?? m['hls'] ?? ''}'.trim();
+      if (!u.startsWith('http')) continue;
+      final typeStr = '${m['type'] ?? m['format'] ?? ''}'.toLowerCase();
+      final isHls = m['isHls'] == true || typeStr.contains('hls') || u.toLowerCase().contains('.m3u8');
+      final label = '${m['label'] ?? m['quality'] ?? m['res'] ?? (isHls ? 'HLS Stream' : 'MP4')}'.trim();
+      final sz = int.tryParse('${m['size'] ?? m['bytes'] ?? ''}');
+      out.add(ResolvedDlOption(
+        label: label.isEmpty ? (isHls ? 'HLS' : 'MP4') : label,
+        url: u,
+        isHls: isHls,
+        bytes: sz ?? (isHls ? null : await _probeSize(u, headers: headers)),
+        headers: headers,
+      ));
+    }
+    return out;
+  }
+
+  /// HLS master playlist (.m3u8) se available variants nikalta hai
+  Future<List<ResolvedDlOption>> parseHlsVariants(
+    String m3u8Url, {
+    Map<String, String> headers = const {},
+  }) async {
+    final r = await http
+        .get(Uri.parse(m3u8Url), headers: headers)
+        .timeout(const Duration(seconds: 15));
+    if (r.statusCode != 200) return const [];
+    final base = Uri.parse(m3u8Url);
+    final lines = const LineSplitter().convert(r.body);
+    final out = <ResolvedDlOption>[];
+
+    for (var i = 0; i < lines.length; i++) {
+      final ln = lines[i].trim();
+      if (!ln.startsWith('#EXT-X-STREAM-INF:')) continue;
+      String? nextUrl;
+      for (var j = i + 1; j < lines.length; j++) {
+        final cand = lines[j].trim();
+        if (cand.isEmpty || cand.startsWith('#')) continue;
+        nextUrl = base.resolve(cand).toString();
+        break;
+      }
+      if (nextUrl == null) continue;
+      final resMatch = RegExp(r'RESOLUTION=\d+x(\d+)').firstMatch(ln);
+      final bwMatch = RegExp(r'BANDWIDTH=(\d+)').firstMatch(ln);
+      final label = resMatch != null
+          ? '${resMatch.group(1)}p (HLS)'
+          : bwMatch != null
+              ? '${(int.parse(bwMatch.group(1)!) / 1000).round()} kbps (HLS)'
+              : 'HLS Stream';
+      out.add(ResolvedDlOption(label: label, url: nextUrl, isHls: true, headers: headers));
+    }
+
+    if (out.isEmpty && lines.any((l) => l.contains('#EXTINF:'))) {
+      out.add(ResolvedDlOption(label: 'HLS Stream (Auto)', url: m3u8Url, isHls: true, headers: headers));
+    }
+    return out;
   }
 
   // ───────── start / pause / resume / delete / retry ─────────
@@ -266,6 +385,155 @@ class DownloadService {
     }
   }
 
+  /// Admin-configured direct MP4 URL download (non-ok.ru)
+  Future<void> startDirectUrl({
+    required String id,
+    required String title,
+    required String subtitle,
+    required String thumb,
+    required String url,
+    required String qualityLabel,
+    int? bytes,
+    Map<String, String> headers = const {},
+  }) async {
+    await init();
+    await _askNotificationPermission();
+    if (byId(id) != null) await remove(id);
+
+    final task = DownloadTask(
+      url: url,
+      filename: '${_safe(id)}_direct.mp4',
+      directory: _dir,
+      baseDirectory: BaseDirectory.applicationSupport,
+      headers: headers,
+      updates: Updates.statusAndProgress,
+      allowPause: true,
+      retries: 2,
+      metaData: id,
+      displayName: title,
+    );
+    final item = DownloadItem(
+      id: id,
+      title: title,
+      subtitle: subtitle,
+      thumb: thumb,
+      okId: '',
+      quality: 'direct',
+      qualityLabel: qualityLabel,
+      taskJson: task.toJson(),
+      totalBytes: bytes ?? 0,
+      directUrl: url,
+    );
+    items.value = [item, ...items.value];
+    await _save();
+
+    final ok = await FileDownloader().enqueue(task);
+    if (!ok) {
+      item.state = DlState.failed;
+      _changed(save: true);
+    }
+  }
+
+  /// Admin-configured HLS (.m3u8) segmented offline download (alag folder + local index.m3u8)
+  Future<void> startHlsDownload({
+    required String id,
+    required String title,
+    required String subtitle,
+    required String thumb,
+    required String m3u8Url,
+    required String qualityLabel,
+    Map<String, String> headers = const {},
+  }) async {
+    await init();
+    if (byId(id) != null) await remove(id);
+
+    final hlsDirName = '$_dir/${_safe(id)}_hls';
+    final probeTask = DownloadTask(
+      url: m3u8Url,
+      filename: 'index.m3u8',
+      directory: hlsDirName,
+      baseDirectory: BaseDirectory.applicationSupport,
+    );
+    final localPlaylistPath = await probeTask.filePath();
+    final dir = File(localPlaylistPath).parent;
+    if (!await dir.exists()) await dir.create(recursive: true);
+
+    final item = DownloadItem(
+      id: id,
+      title: title,
+      subtitle: subtitle,
+      thumb: thumb,
+      okId: '',
+      quality: 'hls',
+      qualityLabel: qualityLabel,
+      taskJson: const {},
+      filePath: localPlaylistPath,
+      state: DlState.downloading,
+      directUrl: m3u8Url,
+      isHls: true,
+    );
+    items.value = [item, ...items.value];
+    await _save();
+
+    unawaited(_downloadHlsSegments(item, dir, m3u8Url, headers));
+  }
+
+  Future<void> _downloadHlsSegments(
+    DownloadItem item,
+    Directory dir,
+    String m3u8Url,
+    Map<String, String> headers,
+  ) async {
+    try {
+      final resp = await http
+          .get(Uri.parse(m3u8Url), headers: headers)
+          .timeout(const Duration(seconds: 20));
+      if (resp.statusCode != 200) throw Exception('HTTP ${resp.statusCode}');
+      final base = Uri.parse(m3u8Url);
+      final lines = const LineSplitter().convert(resp.body);
+
+      final segIndices = <int>[];
+      for (var i = 0; i < lines.length; i++) {
+        final ln = lines[i].trim();
+        if (ln.isNotEmpty && !ln.startsWith('#')) segIndices.add(i);
+      }
+      if (segIndices.isEmpty) throw Exception('No segments found in playlist');
+
+      final outLines = List<String>.from(lines);
+      var downloadedBytes = 0;
+      for (var k = 0; k < segIndices.length; k++) {
+        if (byId(item.id) == null) return; // user removed/cancelled
+        final idx = segIndices[k];
+        final segUri = base.resolve(lines[idx].trim());
+        final segName = 'seg_${k.toString().padLeft(5, '0')}.ts';
+        final segResp = await http
+            .get(segUri, headers: headers)
+            .timeout(const Duration(seconds: 25));
+        if (segResp.statusCode != 200) {
+          throw Exception('Segment $k failed (${segResp.statusCode})');
+        }
+        await File('${dir.path}/$segName').writeAsBytes(segResp.bodyBytes);
+        downloadedBytes += segResp.bodyBytes.length;
+        outLines[idx] = segName;
+
+        item.progress = (k + 1) / segIndices.length;
+        item.totalBytes = downloadedBytes;
+        _changed();
+      }
+
+      await File(item.filePath).writeAsString(outLines.join('\n'));
+      item.progress = 1;
+      item.state = DlState.done;
+      _changed(save: true);
+    } catch (e) {
+      debugPrint('HLS DL error: $e');
+      if (byId(item.id) != null) {
+        item.state = DlState.failed;
+        _changed(save: true);
+      }
+    }
+  }
+
   Future<void> pause(String id) async {
     final it = byId(id);
     if (it == null) return;
@@ -291,13 +559,24 @@ class DownloadService {
     final it = byId(id);
     if (it == null) return;
     items.value = items.value.where((e) => e.id != id).toList();
+    if (it.taskId.isNotEmpty) {
+      try {
+        await FileDownloader().cancelTaskWithId(it.taskId);
+      } catch (_) {}
+    }
     try {
-      await FileDownloader().cancelTaskWithId(it.taskId);
-    } catch (_) {}
-    try {
-      final path = it.filePath.isNotEmpty ? it.filePath : await it.task.filePath();
-      final f = File(path);
-      if (await f.exists()) await f.delete();
+      if (it.isHls && it.filePath.isNotEmpty) {
+        final dir = File(it.filePath).parent;
+        if (await dir.exists()) await dir.delete(recursive: true);
+      } else {
+        final path = it.filePath.isNotEmpty
+            ? it.filePath
+            : (it.taskId.isNotEmpty ? await it.task.filePath() : '');
+        if (path.isNotEmpty) {
+          final f = File(path);
+          if (await f.exists()) await f.delete();
+        }
+      }
     } catch (_) {}
     await _save();
   }
@@ -307,6 +586,29 @@ class DownloadService {
   Future<String?> retry(String id) async {
     final it = byId(id);
     if (it == null) return 'Not found';
+    if (it.directUrl.isNotEmpty) {
+      if (it.isHls) {
+        await startHlsDownload(
+          id: it.id,
+          title: it.title,
+          subtitle: it.subtitle,
+          thumb: it.thumb,
+          m3u8Url: it.directUrl,
+          qualityLabel: it.qualityLabel,
+        );
+      } else {
+        await startDirectUrl(
+          id: it.id,
+          title: it.title,
+          subtitle: it.subtitle,
+          thumb: it.thumb,
+          url: it.directUrl,
+          qualityLabel: it.qualityLabel,
+          bytes: it.totalBytes > 0 ? it.totalBytes : null,
+        );
+      }
+      return null;
+    }
     final src = await OkResolver.resolve(it.okId, force: true);
     if (src == null) return "Couldn't reach the server. Try again.";
     OkQuality? q;

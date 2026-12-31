@@ -36,7 +36,8 @@ Future<void> openAni(BuildContext context, AniMedia m, List<AniServer> servers, 
     if (f.isNotEmpty) list = f;
   }
   final hasOk = kAniUseOkNative && (((m.okId ?? '').isNotEmpty) || (m.okEps ?? 0) > 0);
-  final s = hasOk ? list.first : await aniPickServer(context, list);
+  // Agar sirf 1 server selected/enabled hai to bina popup ke seedha play
+  final s = (hasOk || list.length == 1) ? list.first : await aniPickServer(context, list);
   if (s == null || !context.mounted) return;
   WatchHistory.add('ani_${m.id}');
   final route = MaterialPageRoute(
@@ -86,6 +87,7 @@ class _AniPlayerScreenState extends State<AniPlayerScreen> {
   final GlobalKey _natKey = GlobalKey();
   bool _inFs = false;
   void Function()? _exitFs;
+  AniDetails? _details;
 
   String get _dlId => widget.media.isTv
       ? 'ani_${widget.media.id}_s${_season}e$_episode'
@@ -101,6 +103,15 @@ class _AniPlayerScreenState extends State<AniPlayerScreen> {
   @override
   void initState() {
     super.initState();
+    _details = widget.media.embeddedDetails;
+    final tid = widget.media.tmdbId ?? '';
+    if (tid.isNotEmpty && (_details == null || _details!.cast.isEmpty)) {
+      AniApi.details(tid, widget.media.type).then((d) {
+        if (mounted && d != null && (d.cast.isNotEmpty || _details == null)) {
+          setState(() => _details = d);
+        }
+      });
+    }
     _ctrl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
@@ -454,10 +465,131 @@ class _AniPlayerScreenState extends State<AniPlayerScreen> {
       _snack('Already downloaded. Check the Downloads tab.');
       return;
     }
-    if (ok == null) {
-      _snack('No direct video link for this one, so it cannot be downloaded.');
-      return;
+
+    final future = AniApi.downloadServers().catchError((_) => <AniDownloadServer>[]);
+    // Value: 'ok' for ok.ru direct, or AniDownloadServer
+    final picked = await showModalBottomSheet<Object>(
+      context: context,
+      backgroundColor: AppTheme.surfaceDark,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: FutureBuilder<List<AniDownloadServer>>(
+          future: future,
+          builder: (_, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
+                child: Center(child: CircularProgressIndicator(color: AppTheme.primaryNeon)),
+              );
+            }
+            final list = snap.data ?? const <AniDownloadServer>[];
+            if (list.isEmpty && ok == null) {
+              return const Padding(
+                padding: EdgeInsets.fromLTRB(20, 18, 20, 28),
+                child: Text(
+                  'No download servers are enabled right now. Add servers from Admin Panel > Download Servers.',
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+                ),
+              );
+            }
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('Download Servers', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text(
+                  m.isTv ? '${m.title} · S$_season E$_episode' : m.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                if (ok != null) ...[
+                  _dlServerCard(
+                    title: 'Direct Server (ok.ru)',
+                    badge: 'HD / MP4',
+                    highlight: true,
+                    onTap: () => Navigator.pop(ctx, 'ok'),
+                  ),
+                  if (list.isNotEmpty) const SizedBox(height: 8),
+                ],
+                for (var i = 0; i < list.length; i++) ...[
+                  _dlServerCard(
+                    title: list[i].name,
+                    badge: list[i].sourceType.toUpperCase(),
+                    onTap: () => Navigator.pop(ctx, list[i]),
+                  ),
+                  if (i < list.length - 1) const SizedBox(height: 8),
+                ],
+              ]),
+            );
+          },
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked == 'ok' && ok != null) {
+      await _downloadOk(ok);
+    } else if (picked is AniDownloadServer) {
+      await _runAdminDownloadServer(picked);
     }
+  }
+
+  Widget _dlServerCard({
+    required String title,
+    required String badge,
+    required VoidCallback onTap,
+    bool highlight = false,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: highlight ? AppTheme.primaryNeon.withValues(alpha: 0.12) : AppTheme.surfaceCard,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: highlight ? AppTheme.primaryNeon.withValues(alpha: 0.7) : Colors.white.withValues(alpha: 0.16),
+              width: highlight ? 1.3 : 1,
+            ),
+          ),
+          child: Row(children: [
+            Icon(Icons.cloud_download_rounded, color: AppTheme.primaryNeon, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14.5)),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryNeon.withValues(alpha: .15),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppTheme.primaryNeon.withValues(alpha: .4)),
+              ),
+              child: Text(
+                badge,
+                style: const TextStyle(color: AppTheme.primaryNeon, fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _downloadOk(String ok) async {
+    final m = widget.media;
     _snack('Checking qualities...');
     final opts = await DownloadService.I.options(ok);
     if (!mounted) return;
@@ -470,22 +602,24 @@ class _AniPlayerScreenState extends State<AniPlayerScreen> {
       backgroundColor: AppTheme.surfaceDark,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const SizedBox(height: 14),
-          const Text('Select Quality', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          for (final o in opts)
-            ListTile(
-              leading: Icon(Icons.download_rounded, color: AppTheme.primaryNeon),
-              title: Text(o.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-              trailing: Text(o.bytes != null ? fmtBytes(o.bytes!) : '', style: const TextStyle(color: AppTheme.textMuted)),
-              onTap: () => Navigator.pop(ctx, o),
-            ),
-          const SizedBox(height: 10),
-        ]),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Select Quality', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            for (var i = 0; i < opts.length; i++) ...[
+              _dlServerCard(
+                title: opts[i].label,
+                badge: opts[i].bytes != null ? fmtBytes(opts[i].bytes!) : 'MP4',
+                onTap: () => Navigator.pop(ctx, opts[i]),
+              ),
+              if (i < opts.length - 1) const SizedBox(height: 8),
+            ],
+          ]),
+        ),
       ),
     );
-    if (opt == null) return;
+    if (opt == null || !mounted) return;
     await DownloadService.I.start(
       aniToFilm(
         m,
@@ -497,10 +631,275 @@ class _AniPlayerScreenState extends State<AniPlayerScreen> {
       ),
       opt,
     );
-    _snack('Download started. Check the Downloads tab.');
+    if (mounted) _snack('Download started. Check the Downloads tab.');
   }
 
-  // ignore: unused_element
+  Future<void> _runAdminDownloadServer(AniDownloadServer srv) async {
+    final m = widget.media;
+    final url = srv.urlFor(m, _season, _episode);
+    final dlTitle = m.isTv ? '${m.title} S$_season E$_episode' : m.title;
+    final dlSub = m.isTv ? '${m.title} · S$_season E$_episode · ${srv.name}' : srv.name;
+    final thumb = m.poster ?? m.backdrop ?? '';
+
+    if (srv.sourceType == 'web') {
+      await _openWebDownload(srv.name, url);
+      return;
+    }
+
+    if (srv.sourceType == 'mp4') {
+      _snack('Checking file size...');
+      final bytes = await DownloadService.I.probeUrlSize(url);
+      if (!mounted) return;
+      await DownloadService.I.startDirectUrl(
+        id: _dlId,
+        title: dlTitle,
+        subtitle: dlSub,
+        thumb: thumb,
+        url: url,
+        qualityLabel: srv.name,
+        bytes: bytes,
+      );
+      _snack('Download started. Check the Downloads tab.');
+      return;
+    }
+
+    _snack('Fetching download options from ${srv.name}...');
+    List<ResolvedDlOption> opts = const [];
+    try {
+      opts = srv.sourceType == 'hls'
+          ? await DownloadService.I.parseHlsVariants(url)
+          : await DownloadService.I.resolveApiOptions(url);
+    } catch (_) {}
+    if (!mounted) return;
+    if (opts.isEmpty) {
+      _snack('No downloadable streams returned by ${srv.name}.');
+      return;
+    }
+
+    final pick = opts.length == 1
+        ? opts.first
+        : await showModalBottomSheet<ResolvedDlOption>(
+            context: context,
+            backgroundColor: AppTheme.surfaceDark,
+            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+            builder: (ctx) => SafeArea(
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const SizedBox(height: 14),
+                  Text('${srv.name} · Select Quality', style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  for (final o in opts)
+                    ListTile(
+                      leading: const Icon(Icons.download_rounded, color: AppTheme.primaryNeon),
+                      title: Text(o.label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      trailing: Text(o.bytes != null ? fmtBytes(o.bytes!) : (o.isHls ? 'HLS' : ''), style: const TextStyle(color: AppTheme.textMuted)),
+                      onTap: () => Navigator.pop(ctx, o),
+                    ),
+                  const SizedBox(height: 10),
+                ]),
+              ),
+            ),
+          );
+    if (pick == null || !mounted) return;
+
+    if (pick.isHls) {
+      await DownloadService.I.startHlsDownload(
+        id: _dlId,
+        title: dlTitle,
+        subtitle: dlSub,
+        thumb: thumb,
+        m3u8Url: pick.url,
+        qualityLabel: pick.label,
+        headers: pick.headers,
+      );
+    } else {
+      await DownloadService.I.startDirectUrl(
+        id: _dlId,
+        title: dlTitle,
+        subtitle: dlSub,
+        thumb: thumb,
+        url: pick.url,
+        qualityLabel: pick.label,
+        bytes: pick.bytes,
+        headers: pick.headers,
+      );
+    }
+    if (mounted) _snack('Download started. Check the Downloads tab.');
+  }
+
+  static const _dlUa =
+      'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+
+  bool _looksLikeMediaOrDl(String raw) {
+    final u = raw.toLowerCase();
+    final path = Uri.tryParse(u)?.path ?? u;
+    return path.endsWith('.mp4') ||
+        path.endsWith('.mkv') ||
+        path.endsWith('.webm') ||
+        path.endsWith('.mov') ||
+        path.endsWith('.m3u8') ||
+        u.contains('.mp4?') ||
+        u.contains('.mkv?') ||
+        u.contains('.m3u8?') ||
+        u.contains('response-content-disposition=attachment') ||
+        u.contains('mime=video') ||
+        u.contains('download=1');
+  }
+
+  Future<void> _handleInterceptedUrl(
+    String fileUrl,
+    String serverName,
+    String referer,
+    WebViewController ctrl, {
+    BuildContext? sheetCtx,
+  }) async {
+    if (!fileUrl.startsWith('http')) return;
+    final m = widget.media;
+    final dlTitle = m.isTv ? '${m.title} S$_season E$_episode' : m.title;
+    final dlSub = m.isTv ? '${m.title} · S$_season E$_episode · $serverName' : serverName;
+    final thumb = m.poster ?? m.backdrop ?? '';
+
+    var cookie = '';
+    try {
+      final raw = await ctrl.runJavaScriptReturningResult('document.cookie');
+      cookie = '$raw'.replaceAll('"', '').trim();
+    } catch (_) {}
+
+    final headers = <String, String>{
+      'User-Agent': _dlUa,
+      if (referer.startsWith('http')) 'Referer': referer,
+      if (cookie.isNotEmpty) 'Cookie': cookie,
+    };
+
+    if (sheetCtx != null && sheetCtx.mounted) {
+      Navigator.pop(sheetCtx);
+    }
+    if (mounted) _snack('Starting in-app download...');
+
+    if (fileUrl.toLowerCase().contains('.m3u8')) {
+      await DownloadService.I.startHlsDownload(
+        id: _dlId,
+        title: dlTitle,
+        subtitle: dlSub,
+        thumb: thumb,
+        m3u8Url: fileUrl,
+        qualityLabel: serverName,
+        headers: headers,
+      );
+    } else {
+      final bytes = await DownloadService.I.probeUrlSize(fileUrl, headers: headers);
+      await DownloadService.I.startDirectUrl(
+        id: _dlId,
+        title: dlTitle,
+        subtitle: dlSub,
+        thumb: thumb,
+        url: fileUrl,
+        qualityLabel: serverName,
+        bytes: bytes,
+        headers: headers,
+      );
+    }
+    if (mounted) _snack('Downloading inside app. Check the Downloads tab.');
+  }
+
+  Future<void> _openWebDownload(String serverName, String url) async {
+    var currentPageUrl = url;
+    var started = false;
+    BuildContext? pageCtx;
+
+    late final WebViewController ctrl;
+    ctrl = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setUserAgent(_dlUa)
+      ..setBackgroundColor(Colors.black)
+      ..addJavaScriptChannel(
+        'NoxDl',
+        onMessageReceived: (msg) {
+          if (started) return;
+          final u = msg.message.trim();
+          if (u.startsWith('http')) {
+            started = true;
+            _handleInterceptedUrl(u, serverName, currentPageUrl, ctrl, sheetCtx: pageCtx);
+          }
+        },
+      )
+      ..setNavigationDelegate(NavigationDelegate(
+        onPageStarted: (u) {
+          if (u.startsWith('http')) currentPageUrl = u;
+        },
+        onPageFinished: (u) {
+          if (u.startsWith('http')) currentPageUrl = u;
+          ctrl.runJavaScript('''
+            (function(){
+              if (window.__noxDlHooked) return;
+              window.__noxDlHooked = true;
+              document.addEventListener('click', function(e){
+                var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+                if (!a) return;
+                var h = a.href || '';
+                var low = h.toLowerCase();
+                if (a.hasAttribute('download') || low.includes('.mp4') || low.includes('.mkv') || low.includes('.m3u8') || low.includes('download=1') || low.includes('attachment')) {
+                  e.preventDefault();
+                  NoxDl.postMessage(h);
+                }
+              }, true);
+              var origOpen = window.open;
+              window.open = function(u){
+                if (u && typeof u === 'string' && u.startsWith('http')) {
+                  var low = u.toLowerCase();
+                  if (low.includes('.mp4') || low.includes('.mkv') || low.includes('.m3u8') || low.includes('download') || low.includes('attachment')) {
+                    NoxDl.postMessage(u);
+                    return null;
+                  }
+                  location.href = u;
+                }
+                return null;
+              };
+            })();
+          ''');
+        },
+        onNavigationRequest: (req) {
+          if (_looksLikeMediaOrDl(req.url)) {
+            if (!started) {
+              started = true;
+              _handleInterceptedUrl(req.url, serverName, currentPageUrl, ctrl, sheetCtx: pageCtx);
+            }
+            return NavigationDecision.prevent;
+          }
+          if (req.url.startsWith('http')) currentPageUrl = req.url;
+          return NavigationDecision.navigate;
+        },
+      ))
+      ..loadRequest(Uri.parse(url));
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) {
+          pageCtx = ctx;
+          return Scaffold(
+            backgroundColor: AppTheme.background,
+            appBar: AppBar(
+              backgroundColor: AppTheme.surfaceDark,
+              title: Text('Download · $serverName', style: const TextStyle(fontSize: 16)),
+            ),
+            body: WebViewWidget(controller: ctrl),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _metaPill(String text, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: color.withValues(alpha: 0.35)),
+    ),
+    child: Text(text, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+  );
+
   Widget _dlButton() {
     return ValueListenableBuilder<List<DownloadItem>>(
       valueListenable: DownloadService.I.items,
@@ -572,7 +971,14 @@ class _AniPlayerScreenState extends State<AniPlayerScreen> {
     final rng = chunks == 0 ? 0 : _range.clamp(0, chunks - 1).toInt();
     final visEps = epNums.skip(rng * _rangeSize).take(_rangeSize).toList();
     final curEp = m.isTv ? _epOf(_season, _episode) : null;
-    final others = widget.all.where((x) => x.id != m.id).take(12).toList();
+    final recommended = () {
+      final pool = widget.all.where((x) => x.id != m.id).toList();
+      final myCats = m.cats.toSet();
+      final sameCat = pool.where((x) => x.cats.any(myCats.contains)).toList();
+      final sameType = pool.where((x) => x.type == m.type && !sameCat.contains(x)).toList();
+      final rest = pool.where((x) => !sameCat.contains(x) && !sameType.contains(x)).toList();
+      return [...sameCat, ...sameType, ...rest].take(14).toList();
+    }();
     final neon = AppTheme.primaryNeon;
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -596,18 +1002,130 @@ class _AniPlayerScreenState extends State<AniPlayerScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: Text(m.title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800))),
-                      if (_okId != null) _dlButton(),
+                      _dlButton(),
                     ]),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${m.year ?? ''}${m.year != null ? ' · ' : ''}${m.isTv ? 'TV Series · S$_season E$_episode${curEp?.name != null ? ' · ${curEp!.name}' : ''}' : 'Movie'}',
-                      style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
-                    ),
-                    if (m.overview != null) ...[
-                      const SizedBox(height: 8),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, runSpacing: 6, children: [
+                      if ((_details?.rating ?? 0) > 0)
+                        _metaPill('★ ${_details!.rating!.toStringAsFixed(1)}', AppTheme.accentGold),
+                      if (m.year != null && m.year!.isNotEmpty)
+                        _metaPill(m.year!, Colors.white70),
+                      if ((_details?.runtime ?? 0) > 0)
+                        _metaPill('${_details!.runtime} min', Colors.white70),
+                      _metaPill(
+                        m.isTv ? 'TV Series · S$_season E$_episode${curEp?.name != null ? ' · ${curEp!.name}' : ''}' : 'Movie',
+                        AppTheme.primaryNeon,
+                      ),
+                      for (final g in (_details?.genres ?? const <String>[]))
+                        _metaPill(g, Colors.white60),
+                    ]),
+                    if ((_details?.tagline ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        '"${_details!.tagline}"',
+                        style: TextStyle(color: AppTheme.primaryNeon.withValues(alpha: 0.9), fontStyle: FontStyle.italic, fontSize: 13),
+                      ),
+                    ],
+                    if (((_details?.overview ?? '').isNotEmpty ? _details!.overview : (m.overview ?? '')).isNotEmpty) ...[
+                      const SizedBox(height: 10),
                       GestureDetector(
                         onTap: () => setState(() => _more = !_more),
-                        child: Text(m.overview!, maxLines: _more ? null : 3, overflow: _more ? null : TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, height: 1.4)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(
+                            (_details?.overview ?? '').isNotEmpty ? _details!.overview : m.overview!,
+                            maxLines: _more ? null : 4,
+                            overflow: _more ? null : TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70, height: 1.45, fontSize: 13.5),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _more ? 'Show less' : 'Read full overview',
+                            style: TextStyle(color: AppTheme.primaryNeon, fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ]),
+                      ),
+                    ],
+                    if ((_details?.director ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        Icon(Icons.movie_creation_outlined, size: 15, color: AppTheme.primaryNeon.withValues(alpha: 0.9)),
+                        const SizedBox(width: 6),
+                        const Text('Director: ', style: TextStyle(color: AppTheme.textMuted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        Expanded(
+                          child: Text(
+                            _details!.director,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ]),
+                    ],
+                    if ((_details?.cast ?? const <AniCastMember>[]).isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      Row(children: [
+                        Container(width: 4, height: 18, decoration: BoxDecoration(color: AppTheme.primaryNeon, borderRadius: BorderRadius.circular(2))),
+                        const SizedBox(width: 8),
+                        const Text('Cast & Crew', style: TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800)),
+                        const Spacer(),
+                        Text('${_details!.cast.length} members', style: const TextStyle(color: AppTheme.textMuted, fontSize: 11.5)),
+                      ]),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 168,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: _details!.cast.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 10),
+                          itemBuilder: (_, i) {
+                            final c = _details!.cast[i];
+                            return Container(
+                              width: 96,
+                              decoration: BoxDecoration(
+                                color: AppTheme.surfaceCard.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                SizedBox(
+                                  width: 96,
+                                  height: 108,
+                                  child: c.photoUrl.isNotEmpty
+                                      ? Image.network(
+                                          c.photoUrl,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Container(
+                                            color: AppTheme.surfaceDark,
+                                            child: const Icon(Icons.person_rounded, color: Colors.white38, size: 38),
+                                          ),
+                                        )
+                                      : Container(
+                                          color: AppTheme.surfaceDark,
+                                          child: const Icon(Icons.person_rounded, color: Colors.white38, size: 38),
+                                        ),
+                                ),
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.2)),
+                                        if (c.character.isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(c.character, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.textMuted, fontSize: 10, height: 1.15)),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ]),
+                            );
+                          },
+                        ),
                       ),
                     ],
                   ]),
@@ -731,13 +1249,13 @@ class _AniPlayerScreenState extends State<AniPlayerScreen> {
                   ),
                 ),
               ],
-              if (others.isNotEmpty)
+              if (recommended.isNotEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 18, bottom: 24),
                     child: FilmRow(
-                      title: 'Recently Added',
-                      films: others.map((x) => aniToFilm(x)).toList(),
+                      title: 'Recommended For You',
+                      films: recommended.map((x) => aniToFilm(x)).toList(),
                       onFilmTap: (ShortFilm f) {
                         final t = widget.all.where((x) => 'ani_${x.id}' == '${f.id}');
                         if (t.isNotEmpty) openAni(context, t.first, widget.servers, widget.all, replace: true);

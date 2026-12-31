@@ -191,17 +191,23 @@ class TelegramJoinDialog extends StatelessWidget {
                   onDismissed();
                 },
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.22)),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                child: const Text(
-                  "I'm already a member & agree",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    "I'm already a member & agree",
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -270,12 +276,12 @@ class _TermsState extends State<_Terms> {
 
   // Placeholder: baad me asli terms yahan
   static const _text =
-      'Terms of Use: NoxFlix provides short films and series for personal, '
-      'non-commercial viewing. You agree not to copy, record, re-upload or '
-      'sell any content without written permission from its creator. The app '
-      'may show ads and collect basic usage data to improve the service. '
-      'Content can be added, changed or removed at any time. We are not '
-      'responsible for interruptions caused by your network or by third-party '
+      'Terms of Use: NoxFlix does not claim ownership or copyright of any movies, web series, videos, or other media shared here., '
+      'All content is forwarded from third-party sources. We do not create, produce, or claim ownership of any copyrighted material. '
+      'All rights belong to their respective owners and copyright holders.'
+      'If you are the rightful copyright owner and have any concerns regarding content shared here, please contact us for its removal. '
+      'Content can be added, changed or removed at any time.'
+      'No copyright infringement is intended. '
       'services. Misuse of the app may result in blocked access. These terms '
       'may be updated, and continuing to use NoxFlix means you accept the '
       'latest version.';
@@ -288,6 +294,7 @@ class _TermsState extends State<_Terms> {
           _text,
           maxLines: _open ? null : 2,
           overflow: _open ? TextOverflow.visible : TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: const TextStyle(
               color: AppTheme.textSecondary, fontSize: 11.5, height: 1.4),
         ),

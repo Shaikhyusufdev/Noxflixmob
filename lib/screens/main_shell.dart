@@ -20,23 +20,49 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   static const int _tabCount = 5;
   int _index = 0;
+  late final PageController _pageCtrl = PageController(initialPage: 0);
   // Tab tabhi banta hai jab pehli baar khulta hai (Search ka keyboard shuru mein na khule)
   final Set<int> _visited = {0};
 
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    super.dispose();
+  }
+
+  void _goTo(int i) {
+    if (i == _index) return;
+    setState(() {
+      _index = i;
+      _visited.add(i);
+    });
+    _pageCtrl.animateToPage(
+      i,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   Widget _page(int i) {
     if (!_visited.contains(i)) return const SizedBox.shrink();
+    Widget child;
     switch (i) {
       case 0:
-        return const HomeScreen();
+        child = const HomeScreen();
+        break;
       case 1:
-        return const SearchScreen();
+        child = const SearchScreen();
+        break;
       case 2:
-        return const DownloadsScreen();
+        child = const DownloadsScreen();
+        break;
       case 3:
-        return const AniHomeScreen(); // NEW: Cato se pehle
+        child = const AniHomeScreen(); // NEW: Cato se pehle
+        break;
       default:
-        return const SettingsScreen();
+        child = const SettingsScreen();
     }
+    return _KeepAlivePage(child: child);
   }
 
   @override
@@ -44,26 +70,50 @@ class _MainShellState extends State<MainShell> {
     return PopScope(
       canPop: _index == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _index = 0);
+        if (!didPop) _goTo(0);
       },
       child: GlassBackground(
         child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true, // content glass bar ke peeche tak jaye
-        body: IndexedStack(
-          index: _index,
-          children: List.generate(_tabCount, _page),
+        body: PageView.builder(
+          controller: _pageCtrl,
+          itemCount: _tabCount,
+          physics: const BouncingScrollPhysics(),
+          onPageChanged: (i) {
+            FocusManager.instance.primaryFocus?.unfocus();
+            setState(() {
+              _index = i;
+              _visited.add(i);
+            });
+          },
+          itemBuilder: (_, i) => _page(i),
         ),
         bottomNavigationBar: _GlassNavBar(
           index: _index,
-          onTap: (i) => setState(() {
-            _index = i;
-            _visited.add(i);
-          }),
+          onTap: _goTo,
         ),
         ),
       ),
     );
+  }
+}
+
+class _KeepAlivePage extends StatefulWidget {
+  final Widget child;
+  const _KeepAlivePage({required this.child});
+  @override
+  State<_KeepAlivePage> createState() => _KeepAlivePageState();
+}
+
+class _KeepAlivePageState extends State<_KeepAlivePage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
 

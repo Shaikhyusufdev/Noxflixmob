@@ -2,11 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/short_film.dart';
 import '../theme/app_theme.dart';
-import '../widgets/category_tabs.dart';
 import '../widgets/custom_loader.dart';
 import '../widgets/film_card.dart';
 import '../widgets/film_row.dart';
 import '../widgets/hero_banner_slider.dart';
+import '../widgets/liquid_glass_bubbles.dart';
 import 'ani_api.dart';
 import 'ani_player_screen.dart';
 import 'ani_progress.dart';
@@ -39,7 +39,38 @@ class _AniHomeScreenState extends State<AniHomeScreen> {
   bool _offline = false;
   StreamSubscription? _netSub;
   String _cat = 'All';
-  static const _cats = ['All', 'Movies', 'Series'];
+
+  List<AniCat> get _aniCustomCats {
+    final l = _catList
+        .where((c) => c.kind == 'custom' && (c.placement == 'ani' || c.placement == 'both'))
+        .toList()
+      ..sort((a, b) {
+        final s = a.sortOrder.compareTo(b.sortOrder);
+        return s != 0 ? s : a.id.compareTo(b.id);
+      });
+    return l;
+  }
+
+  List<String> get _bubbleCats {
+    final seen = <String>{'all', 'movies', 'series'};
+    final out = <String>['All', 'Movies', 'Series'];
+    for (final c in _aniCustomCats) {
+      final n = c.name.trim();
+      if (n.isNotEmpty && seen.add(n.toLowerCase())) out.add(n);
+    }
+    return out;
+  }
+
+  List<AniMedia> _filteredForCat(List<AniMedia> movies, List<AniMedia> series) {
+    if (_cat == 'Movies') return movies;
+    if (_cat == 'Series') return series;
+    final match = _aniCustomCats.where((c) => c.name.trim().toLowerCase() == _cat.toLowerCase());
+    if (match.isNotEmpty) {
+      final id = match.first.id;
+      return _all.where((m) => m.cats.contains(id)).toList();
+    }
+    return _all;
+  }
 
   @override
   void initState() {
@@ -233,20 +264,36 @@ class _AniHomeScreenState extends State<AniHomeScreen> {
               else ...[
                   if (featured.isNotEmpty)
                     SliverToBoxAdapter(
-                      child: HeroBannerSlider(
-                        films: featured,
-                        onPlayPressed: _onFilmTap,
-                        onInfoPressed: _onFilmTap,
+                      child: Stack(
+                        children: [
+                          HeroBannerSlider(
+                            films: featured,
+                            onPlayPressed: _onFilmTap,
+                            onInfoPressed: _onFilmTap,
+                          ),
+                          Positioned(
+                            top: 12,
+                            left: 0,
+                            right: 0,
+                            child: LiquidGlassBubbles(
+                              items: _bubbleCats,
+                              selected: _cat,
+                              onSelected: (c) => setState(() => _cat = c),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else ...[
+                    const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                    SliverToBoxAdapter(
+                      child: LiquidGlassBubbles(
+                        items: _bubbleCats,
+                        selected: _cat,
+                        onSelected: (c) => setState(() => _cat = c),
                       ),
                     ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                  SliverToBoxAdapter(
-                    child: CategoryTabs(
-                      categories: _cats,
-                      selectedCategory: _cat,
-                      onCategorySelected: (c) => setState(() => _cat = c),
-                    ),
-                  ),
+                  ],
                   const SliverToBoxAdapter(child: SizedBox(height: 16)),
                   if (showAll) ...[
                     if (_cwMedia().isNotEmpty)
@@ -254,8 +301,8 @@ class _AniHomeScreenState extends State<AniHomeScreen> {
                     // Rows website admin ke Categories tab ke order me
                     ..._aniRows(movies, series),
                   ] else ...[
-                    SliverToBoxAdapter(child: aniSectionTitle(_cat == 'Movies' ? 'Movies' : 'TV Series')),
-                    SliverToBoxAdapter(child: _grid(_films(_cat == 'Movies' ? movies : series))),
+                    SliverToBoxAdapter(child: aniSectionTitle(_cat)),
+                    SliverToBoxAdapter(child: _grid(_films(_filteredForCat(movies, series)))),
                   ],
                   const SliverToBoxAdapter(child: SizedBox(height: 40)),
                 ],

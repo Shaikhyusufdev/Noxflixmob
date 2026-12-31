@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07070a"><title>NOXFLIX — Movies & Series</title><link rel="stylesheet" href="styles.css"></head><body>
+<header class="nav" id="nav"><a class="brand" href="#home"><b>N</b> NOXFLIX</a><nav class="navlinks"><a href="#home">Home</a><a href="#titles">Movies & Series</a></nav><input id="search" class="search" placeholder="Search titles..." aria-label="Search titles"></header>
+
+<section class="hero" id="home"><div class="orb o1"></div><div class="orb o2"></div>
+<div class="eyebrow">YOUR NEXT WATCH STARTS HERE</div>
+<h1>Stories that<br><span>stay with you.</span></h1>
+<p>Pick a title, choose season &amp; episode, and press play.</p>
+<a href="#titles"><button>Explore titles ↗</button></a></section>
+
+<section class="section" id="titles">
+<div class="row"><div><div class="eyebrow">HANDPICKED FOR YOU</div><h2>Discover <span style="color:#ff4667">titles</span></h2></div>
+<select id="filter" class="search"><option value="">All titles</option><option value="movie">Movies</option><option value="tv">TV Shows</option></select></div>
+<div id="status" class="muted">Loading catalogue…</div><div id="grid" class="grid"></div></section>
+
+<div id="playerModal" class="modal" role="dialog" aria-modal="true" aria-label="Player"><div class="sheet">
+  <div class="sheethead"><div class="headinfo"><img id="playerPoster" class="mini" alt=""><div><strong id="playerTitle">Player</strong><div class="muted" id="playerSub" style="font-size:13px"></div></div></div><button id="closePlayer" class="secondary" aria-label="Close player">✕</button></div>
+
+  <!-- 1. PLAYER (top) -->
+  <div id="stage" class="stage"><div id="stageMsg" class="stagemsg">Loading player…</div><button id="exitFs" class="exitfs secondary" type="button">✕ Exit fullscreen</button></div>
+  <div class="toolbar">
+    <button id="fsBtn" type="button">⛶ Fullscreen</button>
+    <button id="reloadBtn" type="button" class="secondary">↻ Reload</button>
+    <span class="sp"></span>
+    <button id="prevEpisode" type="button" class="secondary">← Prev</button>
+    <button id="nextEpisode" type="button" class="secondary">Next →</button>
+  </div>
+
+  <!-- 2. SEASON + EPISODE (series only) -->
+  <div id="tvControls" class="block" hidden>
+    <div class="seasonrow"><div class="label" style="margin:0">SEASON</div><select id="seasonSelect" class="sel" aria-label="Season"></select></div>
+    <div class="label">EPISODE</div><div id="epGrid" class="epgrid"></div>
+  </div>
+
+  <!-- 3. SERVERS (bottom) -->
+  <div class="block"><div class="label">SERVER</div><div id="providerbar" class="providerbar"></div></div>
+  <div id="playerHint" class="player-hint"></div>
+  <div class="notice">Playback is provided by third-party services. Player runs in a sandboxed frame (pop-ups blocked). If a server is blank, try another one.</div>
+</div></div>
+
+<footer class="footer">NOXFLIX · Add titles through the private admin panel.</footer><script src="app.js"></script></body></html>
